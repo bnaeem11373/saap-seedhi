@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
-import { Dices, RotateCcw, Users, Volume2, VolumeX } from "lucide-react"
+import { Dices, RotateCcw, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
 import { fairInt, rollDie } from "@/game/die"
 import { defaultRoster, initialState, reducer, type Player, type PlayerKind } from "@/game/machine"
@@ -7,6 +7,7 @@ import { SEATS, type Seat } from "@/game/rules"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { InstallButton } from "./InstallButton"
+import { LeaveButton } from "./Leave"
 import { moverPoint } from "./motion"
 import { OnlineEntry, OnlineMatch } from "./Online.tsx"
 
@@ -297,14 +298,7 @@ export function SaapSeedhi() {
           >
             <RotateCcw size={16} />
           </button>
-          <button
-            type="button"
-            className="grid size-11 place-items-center rounded-full border border-line bg-bg text-fg"
-            aria-label="Settings"
-            onClick={() => dispatch({ type: "setup" })}
-          >
-            <Users size={16} />
-          </button>
+          <LeaveButton onLeave={() => dispatch({ type: "setup" })} />
           <SoundButton sound={sound} onToggle={() => setSound((on) => !on)} />
         </div>
       </header>

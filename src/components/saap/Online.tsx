@@ -17,6 +17,7 @@ import { SEATS, type Seat } from "@/game/rules"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
+import { LeaveButton } from "./Leave"
 import { moverPoint } from "./motion"
 
 export function OnlineEntry({
@@ -419,9 +420,7 @@ function Match({
           <p className="text-sm text-muted">
             {roster.length} of 6 in this room. Others can still join with the code.
           </p>
-          <button type="button" className="h-10 rounded-full border border-line text-sm" onClick={onLeave}>
-            Leave room
-          </button>
+          <LeaveButton label="Leave room" onLeave={onLeave} />
         </div>
       </main>
     )
@@ -443,13 +442,7 @@ function Match({
           <h1 className="font-sans text-xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            className="h-9 rounded-full border border-line px-3 text-sm"
-            onClick={onLeave}
-          >
-            Leave
-          </button>
+          <LeaveButton onLeave={onLeave} />
           <button
             type="button"
             className="grid size-11 place-items-center rounded-full border border-line bg-bg text-fg"
