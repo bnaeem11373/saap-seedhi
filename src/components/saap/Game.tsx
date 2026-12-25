@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { Dices, RotateCcw, Users, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
+import { fairInt, rollDie } from "@/game/die"
 import { defaultRoster, initialState, reducer, type Player, type PlayerKind } from "@/game/machine"
 import { SEATS, type Seat } from "@/game/rules"
 import { Board } from "./Board"
@@ -76,10 +77,6 @@ function clearRoom() {
   sessionStorage.removeItem("saap-room")
 }
 
-function rollDie() {
-  return 1 + Math.floor(Math.random() * 6)
-}
-
 function useScreenHeight() {
   useLayoutEffect(() => {
     const apply = () => {
@@ -112,6 +109,7 @@ export function SaapSeedhi() {
   const [booting, setBooting] = useState(true)
   const reduceRef = useRef(false)
   const playedRef = useRef(0)
+  const starterRef = useRef(0)
   useScreenHeight()
 
   useEffect(() => {
@@ -263,7 +261,9 @@ export function SaapSeedhi() {
               onOnline={() => setPicking(true)}
               onStart={(players, exact) => {
                 unlockAudio()
-                dispatch({ type: "start", players, exact })
+                const first = fairInt(players.length)
+                starterRef.current = first
+                dispatch({ type: "start", players, exact, first })
               }}
             />
           )}
@@ -289,7 +289,11 @@ export function SaapSeedhi() {
             type="button"
             className="grid size-11 place-items-center rounded-full border border-line bg-bg text-fg"
             aria-label="Reset"
-            onClick={() => dispatch({ type: "rematch" })}
+            onClick={() => {
+              const first = (starterRef.current + 1) % Math.max(1, state.players.length)
+              starterRef.current = first
+              dispatch({ type: "rematch", first })
+            }}
           >
             <RotateCcw size={16} />
           </button>
@@ -357,7 +361,11 @@ export function SaapSeedhi() {
               <button
                 type="button"
                 className="h-12 flex-1 rounded-full bg-primary text-base font-semibold text-bg"
-                onClick={() => dispatch({ type: "rematch" })}
+                onClick={() => {
+                  const first = (starterRef.current + 1) % Math.max(1, state.players.length)
+                  starterRef.current = first
+                  dispatch({ type: "rematch", first })
+                }}
               >
                 Rematch
               </button>

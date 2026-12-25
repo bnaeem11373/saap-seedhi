@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from "react"
 import { Dices, Mic, MicOff, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
+import { fairInt, rollDie } from "@/game/die"
 import { initialState, reducer, type GameState, type Player } from "@/game/machine"
 import {
   applyNet,
@@ -126,6 +127,7 @@ function Match({
   const soundRef = useRef(true)
   const reduceRef = useRef(false)
   const syncedRef = useRef(new Set<string>())
+  const starterRef = useRef(0)
   stateRef.current = state
   soundRef.current = sound
 
@@ -223,7 +225,7 @@ function Match({
         const current = stateRef.current
         const player = current.players[current.current]
         if (current.phase.type === "turn" && player?.id === from && player.kind === "human") {
-          dispatch({ type: "roll", value: 1 + Math.floor(Math.random() * 6) })
+          dispatch({ type: "roll", value: rollDie() })
         }
         return
       }
@@ -257,7 +259,7 @@ function Match({
   useEffect(() => {
     if (!host || state.phase.type !== "turn" || current?.kind !== "house") return
     const timer = window.setTimeout(() => {
-      dispatch({ type: "roll", value: 1 + Math.floor(Math.random() * 6) })
+      dispatch({ type: "roll", value: rollDie() })
     }, 700)
     return () => window.clearTimeout(timer)
   }, [host, state.phase, state.current, current?.kind])
@@ -305,9 +307,10 @@ function Match({
       const existing = state.players.find((seat) => seat.id === player.id)
       return existing ? { ...existing, name: player.name, seat: player.seat } : { ...player, kind: "human" as const, pos: 0 }
     })
+    const current = Math.min(state.current, Math.max(0, players.length - 1))
     dispatch({
       type: "sync",
-      state: { ...state, players, current: 0, phase: { type: "turn" }, banner: `${players[0]?.name ?? "Player"} to play` },
+      state: { ...state, players, current, phase: { type: "turn" }, banner: `${players[current]?.name ?? "Player"} to play` },
     })
   }, [host, roster, state])
   const dieValue = state.phase.type === "rolling" ? state.phase.value : lastDie(state)
@@ -315,14 +318,16 @@ function Match({
   const start = () => {
     if (!host || roster.length < 2) return
     const players: Player[] = roster.map((player) => ({ ...player, kind: "human", pos: 0 }))
-    dispatch({ type: "start", players, exact: true })
+    const first = fairInt(players.length)
+    starterRef.current = first
+    dispatch({ type: "start", players, exact: true, first })
   }
 
   const roll = () => {
     unlockAudio()
     if (host) {
       if (!mine) return
-      dispatch({ type: "roll", value: 1 + Math.floor(Math.random() * 6) })
+      dispatch({ type: "roll", value: rollDie() })
       return
     }
     net.send({ t: "roll" } satisfies Wire)
@@ -528,7 +533,11 @@ function Match({
               <button
                 type="button"
                 className="h-12 flex-1 rounded-full bg-primary text-base font-semibold text-bg"
-                onClick={() => dispatch({ type: "rematch" })}
+                onClick={() => {
+                  const first = (starterRef.current + 1) % Math.max(1, state.players.length)
+                  starterRef.current = first
+                  dispatch({ type: "rematch", first })
+                }}
               >
                 Rematch
               </button>

@@ -35,10 +35,10 @@ export type GameState = {
 
 export type Action =
   | { type: "hydrate"; exact: boolean; wins: Record<string, number> }
-  | { type: "start"; players: Player[]; exact: boolean }
+  | { type: "start"; players: Player[]; exact: boolean; first?: number }
   | { type: "roll"; value: number }
   | { type: "tick"; dt: number; fast: boolean; coast?: boolean }
-  | { type: "rematch" }
+  | { type: "rematch"; first?: number }
   | { type: "setup" }
   | { type: "sync"; state: GameState }
 
@@ -276,6 +276,13 @@ function snap(state: GameState): GameState {
   return state
 }
 
+function seatIndex(count: number, first?: number) {
+  if (count <= 1) return 0
+  if (first == null) return 0
+  const index = Math.floor(first)
+  return ((index % count) + count) % count
+}
+
 export function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case "hydrate": {
@@ -285,15 +292,16 @@ export function reducer(state: GameState, action: Action): GameState {
     case "start": {
       const players = uniqueNames(action.players).slice(0, 6)
       if (players.length < 2) return state
+      const current = seatIndex(players.length, action.first)
       const next: GameState = {
         ...state,
         players,
-        current: 0,
+        current,
         phase: { type: "turn" },
         exact: action.exact,
         sixes: 0,
         cues: [],
-        banner: turnBanner(players[0]),
+        banner: turnBanner(players[current]),
       }
       return next
     }
@@ -343,14 +351,15 @@ export function reducer(state: GameState, action: Action): GameState {
     case "rematch": {
       if (state.phase.type === "setup") return state
       const players = state.players.map((player) => ({ ...player, pos: 0 }))
+      const current = seatIndex(players.length, action.first)
       return {
         ...state,
         players,
-        current: 0,
+        current,
         phase: { type: "turn" },
         sixes: 0,
         cues: [],
-        banner: turnBanner(players[0]),
+        banner: turnBanner(players[current]),
       }
     }
     case "setup":
