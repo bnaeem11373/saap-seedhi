@@ -19,6 +19,7 @@ import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { LeaveButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
+import { WinPop } from "./WinPop"
 import { moverPoint } from "./motion"
 
 export function OnlineEntry({
@@ -471,6 +472,9 @@ function Match({
             shake={shake}
             champion={won}
           />
+          {state.phase.type === "won" && turnSeat ? (
+            <WinPop name={state.players[state.phase.who]?.name ?? "Winner"} seat={turnSeat} />
+          ) : null}
         </div>
         <section className="dock">
           <div className="flex items-center justify-between gap-2">

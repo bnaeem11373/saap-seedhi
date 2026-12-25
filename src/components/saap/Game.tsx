@@ -9,6 +9,7 @@ import { Dice } from "./Dice"
 import { InstallButton } from "./InstallButton"
 import { LeaveButton, SureButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
+import { WinPop } from "./WinPop"
 import { moverPoint } from "./motion"
 import { OnlineEntry, OnlineMatch } from "./Online.tsx"
 
@@ -309,6 +310,9 @@ export function SaapSeedhi() {
       <div className="play">
         <div className="play-board">
           <Board players={state.players} active={activeIndex} mover={mover} shake={shake} champion={won} />
+          {state.phase.type === "won" && turnSeat ? (
+            <WinPop name={state.players[state.phase.who]?.name ?? "Winner"} seat={turnSeat} />
+          ) : null}
         </div>
         <section className="dock">
           <div className="flex items-center justify-between gap-2">
