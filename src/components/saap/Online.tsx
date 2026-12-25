@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react"
-import { Dices, Volume2, VolumeX } from "lucide-react"
+import { Dices, Mic, MicOff, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
 import { initialState, reducer, type GameState, type Player } from "@/game/machine"
 import {
@@ -9,6 +9,7 @@ import {
   normalizeCode,
   parseWire,
   playersFromPeers,
+  type SoundCue,
   type Wire,
 } from "@/game/online"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
@@ -111,17 +112,28 @@ function Match({
   host: boolean
   onLeave: () => void
 }) {
-  const net = useP2PRoom({ room: code, name })
+  const net = useP2PRoom({ room: code, name, host })
   const [state, dispatch] = useReducer(reducer, undefined, initialState)
   const [sound, setSound] = useState(true)
   const [shake, setShake] = useState(false)
   const stateRef = useRef(state)
   const seqRef = useRef(0)
   const seenRef = useRef(0)
-  const playedRef = useRef(0)
+  const heardRef = useRef(new Set<number>())
+  const soundRef = useRef(true)
   const reduceRef = useRef(false)
   const syncedRef = useRef(new Set<string>())
   stateRef.current = state
+  soundRef.current = sound
+
+  const hear = (cue: { id: number; kind: string }) => {
+    if (heardRef.current.has(cue.id)) return
+    heardRef.current.add(cue.id)
+    if (!soundRef.current || cue.kind === "note") return
+    if (cue.kind === "dice" || cue.kind === "snake" || cue.kind === "ladder" || cue.kind === "win" || cue.kind === "bust") {
+      playCue(cue.kind)
+    }
+  }
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -179,6 +191,7 @@ function Match({
         players: current.players,
         phase: current.phase,
         banner: current.banner,
+        cue: audibleCue(current),
       } satisfies Wire)
     }, 50)
     return () => window.clearInterval(timer)
@@ -187,7 +200,11 @@ function Match({
   useEffect(() => {
     if (!host || state.phase.type === "setup") return
     for (const peer of net.peers) {
-      if (peer.connectionState !== "connected" || syncedRef.current.has(peer.id)) continue
+      if (peer.connectionState !== "connected") {
+        syncedRef.current.delete(peer.id)
+        continue
+      }
+      if (syncedRef.current.has(peer.id)) continue
       syncedRef.current.add(peer.id)
       seqRef.current += 1
       net.send({ t: "state", seq: seqRef.current, state: stateRef.current } satisfies Wire, peer.id)
@@ -207,6 +224,7 @@ function Match({
         }
         return
       }
+      if (!host && msg.t === "motion" && msg.cue) hear(msg.cue)
       const next = applyNet(stateRef.current, seenRef.current, msg)
       if (!next) return
       seenRef.current = next.seen
@@ -215,15 +233,14 @@ function Match({
   }, [host, net.onMessage])
 
   useEffect(() => {
-    const fresh = state.cues.filter((cue) => cue.id > playedRef.current)
-    if (fresh.length === 0) return
-    playedRef.current = state.cues[state.cues.length - 1]?.id ?? playedRef.current
-    if (!sound) return
-    for (const cue of fresh) {
-      if (cue.kind === "note") continue
-      playCue(cue.kind)
-    }
-  }, [state.cues, sound])
+    const arm = () => unlockAudio()
+    window.addEventListener("pointerdown", arm)
+    return () => window.removeEventListener("pointerdown", arm)
+  }, [])
+
+  useEffect(() => {
+    for (const cue of state.cues) hear(cue)
+  }, [state.cues])
 
   const snakeId = [...state.cues].reverse().find((cue) => cue.kind === "snake")?.id ?? 0
   useEffect(() => {
@@ -242,13 +259,20 @@ function Match({
     return () => window.clearTimeout(timer)
   }, [host, state.phase, state.current, current?.kind])
 
+  const seenLive = useRef(new Set<string>())
+  useEffect(() => {
+    for (const peer of net.peers) {
+      if (peer.connectionState === "connected") seenLive.current.add(peer.id)
+    }
+  }, [net.peers])
+
   useEffect(() => {
     if (!host || state.phase.type !== "turn") return
     const player = state.players[state.current]
-    if (!player || player.kind !== "human" || player.id === net.selfId) return
+    if (!player?.id || player.kind !== "human" || player.id === net.selfId) return
     const peer = net.peers.find((item) => item.id === player.id)
-    const gone = !peer || peer.connectionState === "failed" || peer.connectionState === "disconnected" || peer.connectionState === "closed"
-    if (!gone) return
+    if (peer && peer.connectionState !== "closed" && peer.connectionState !== "failed") return
+    if (!peer && !seenLive.current.has(player.id)) return
     const players = state.players.map((seat, index) =>
       index === state.current ? { ...seat, kind: "house" as const } : seat,
     )
@@ -263,7 +287,6 @@ function Match({
   const connected = net.peers.filter((peer) => peer.connectionState === "connected")
   const roster = playersFromPeers({ id: net.selfId, name }, net.peers.map((peer) => ({ id: peer.id, name: peer.name })))
   const dieValue = state.phase.type === "rolling" ? state.phase.value : lastDie(state)
-  const log = state.cues.filter((cue) => cue.text).slice(-3).reverse()
 
   const start = () => {
     if (!host || roster.length < 2) return
@@ -281,151 +304,250 @@ function Match({
     net.send({ t: "roll" } satisfies Wire)
   }
 
-  return (
-    <main className="min-h-dvh">
-      <header className="mx-auto flex w-full max-w-[1120px] items-center justify-between gap-3 px-2 pt-2 sm:px-5 sm:pt-5">
-        <div>
-          <p className="kicker">Online</p>
-          <h1 className="font-sans text-3xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
-        </div>
-        <button
-          type="button"
-          className="grid size-11 place-items-center rounded-full border border-line bg-bg text-fg"
-          aria-pressed={sound}
-          aria-label={sound ? "Mute sound" : "Turn sound on"}
-          onClick={() => {
-            unlockAudio()
-            setSound((on) => !on)
-          }}
-        >
-          {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
-        </button>
-      </header>
-      <div className="stage">
-        <Board
-          players={lobby ? [] : state.players}
-          active={lobby ? -1 : state.phase.type === "won" ? state.phase.who : state.current}
-          mover={lobby ? null : moverPoint(state)}
-          shake={shake}
-        />
-        <section className="panel flex flex-col gap-3">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="kicker">Room</p>
-              <p className="font-sans text-4xl font-bold tracking-[0.18em] text-fg" data-testid="room-code">
-                {code}
-              </p>
-            </div>
+  if (lobby) {
+    return (
+      <main className="shell">
+        <header className="mx-auto flex w-full max-w-[32rem] items-center justify-between gap-3 px-3 pt-3">
+          <div>
+            <p className="kicker">Online</p>
+            <h1 className="font-sans text-3xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <MicButton on={net.mic} toggle={() => net.setMic(!net.mic)} />
+            <button
+              type="button"
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-bg text-fg"
+              aria-pressed={sound}
+              aria-label={sound ? "Mute sound" : "Turn sound on"}
+              onClick={() => {
+                unlockAudio()
+                setSound((on) => !on)
+              }}
+            >
+              {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </button>
+          </div>
+        </header>
+        <div className="settings">
+          <div>
+            <p className="kicker">Room</p>
+            <p className="font-sans text-4xl font-bold tracking-[0.18em] text-fg" data-testid="room-code">
+              {code}
+            </p>
             <p className="text-sm text-muted">{net.joined ? "Connected" : "Connecting…"}</p>
           </div>
-          {lobby ? (
-            <>
-              <ul className="flex flex-col gap-1.5">
-                {roster.map((player) => {
-                  const peer = net.peers.find((item) => item.id === player.id)
-                  const here = player.id === net.selfId
-                  const ok = here || peer?.connectionState === "connected"
-                  return (
-                    <li key={player.id} className="flex items-center gap-2 rounded-xl px-2 py-2">
-                      <span className={`size-3 shrink-0 rounded-full ${ok ? "bg-primary" : "bg-danger"}`} />
-                      <span className="min-w-0 flex-1 truncate font-medium">{player.name}</span>
-                      <span className="text-xs text-muted">{here ? "You" : ok ? "In" : "Connecting"}</span>
-                    </li>
-                  )
-                })}
-              </ul>
-              {host ? (
-                <button
-                  type="button"
-                  className="h-12 rounded-full bg-primary text-base font-semibold text-bg disabled:opacity-50"
-                  disabled={connected.length < 1}
-                  onClick={start}
-                >
-                  {connected.length < 1 ? "Waiting for a friend" : "Start match"}
-                </button>
-              ) : (
-                <p className="text-sm text-muted">Waiting for the host to start.</p>
-              )}
-              <p className="text-sm text-muted">
-                {net.peers.some((peer) => peer.connectionState === "failed")
-                  ? "A direct link failed. Try the same Wi-Fi, or host again."
-                  : "Read the code to the other phone."}
-              </p>
-            </>
+          <ul className="flex flex-col gap-1">
+            {roster.map((player) => {
+              const peer = net.peers.find((item) => item.id === player.id)
+              const here = player.id === net.selfId
+              const ok = here || peer?.connectionState === "connected"
+              const id = player.id
+              return (
+                <li key={player.id} className="flex items-center gap-2 rounded-xl px-1 py-1">
+                  <span className={`size-3 shrink-0 rounded-full ${ok ? "bg-primary" : "bg-danger"}`} />
+                  <span className="min-w-0 flex-1 truncate font-medium">{player.name}</span>
+                  {!here && id ? <QuietButton muted={net.muted.includes(id)} toggle={() => net.toggleMute(id)} /> : null}
+                  <span className="text-xs text-muted">{here ? "You" : ok ? "In" : "Connecting"}</span>
+                </li>
+              )
+            })}
+          </ul>
+          {host ? (
+            <button
+              type="button"
+              className="h-12 rounded-full bg-primary text-base font-semibold text-bg disabled:opacity-50"
+              disabled={connected.length < 1}
+              onClick={start}
+            >
+              {connected.length < 1 ? "Waiting for a friend" : "Start match"}
+            </button>
           ) : (
-            <>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="kicker">{state.phase.type === "won" ? "Winner" : "Now"}</p>
-                  <h2 className="truncate font-sans text-2xl font-semibold leading-tight text-fg">
-                    {state.phase.type === "won" ? state.players[state.phase.who]?.name : current?.name}
-                  </h2>
-                  <p className="min-h-6 text-sm text-muted" aria-live="polite">
-                    {state.banner}
-                  </p>
-                </div>
-                <Dice value={dieValue} spinning={state.phase.type === "rolling"} />
-              </div>
-              {state.phase.type === "won" && host ? (
-                <button
-                  type="button"
-                  className="h-12 rounded-full bg-primary text-base font-semibold text-bg"
-                  onClick={() => dispatch({ type: "rematch" })}
-                >
-                  Rematch
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={
-                    mine
-                      ? "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-base font-semibold text-bg"
-                      : "inline-flex h-12 items-center justify-center gap-2 rounded-full border border-line text-base font-semibold disabled:opacity-70"
-                  }
-                  disabled={!mine || animating}
-                  onClick={roll}
-                >
-                  <Dices size={18} />
-                  {mine ? "Roll" : animating ? "Moving" : `Waiting for ${current?.name ?? "them"}`}
-                </button>
-              )}
-              <ul className="flex flex-col gap-1.5">
-                {state.players.map((player, index) => (
-                  <li
-                    key={player.id ?? player.seat}
-                    className={
-                      state.phase.type !== "won" && index === state.current
-                        ? "flex items-center gap-2 rounded-xl bg-primary/10 px-2 py-2 ring-1 ring-primary/60"
-                        : "flex items-center gap-2 rounded-xl px-2 py-2"
-                    }
-                  >
-                    <span className="min-w-0 flex-1 truncate font-medium">
-                      {player.name}
-                      {player.id === net.selfId ? " (you)" : ""}
-                    </span>
-                    {player.kind === "house" ? (
-                      <span className="text-xs font-semibold uppercase tracking-wide text-primary">Bot</span>
-                    ) : null}
-                    <span className="shrink-0 text-sm tabular-nums text-muted">{player.pos === 0 ? "Start" : player.pos}</span>
-                  </li>
-                ))}
-              </ul>
-              {log.length > 0 ? (
-                <ul className="flex flex-col gap-1 text-sm text-muted">
-                  {log.map((cue) => (
-                    <li key={cue.id}>{cue.text}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </>
+            <p className="text-sm text-muted">Waiting for the host to start.</p>
           )}
-          <button type="button" className="h-11 rounded-full border border-line text-sm" onClick={onLeave}>
+          <p className="text-sm text-muted">
+            {net.peers.some((peer) => peer.connectionState === "failed")
+              ? "A direct link failed. Try the same Wi-Fi, or host again."
+              : "Read the code to the other phone."}
+          </p>
+          <button type="button" className="h-10 rounded-full border border-line text-sm" onClick={onLeave}>
             Leave room
           </button>
+        </div>
+      </main>
+    )
+  }
+
+  const turnSeat = state.phase.type === "won" ? state.players[state.phase.who]?.seat : current?.seat
+  const won = state.phase.type === "won"
+
+  return (
+    <main className="shell" data-turn={turnSeat} data-won={won ? "true" : undefined}>
+      <header className="flex items-center justify-between gap-3 px-3 pt-2">
+        <div className="min-w-0">
+          <p className="kicker">Room {code}</p>
+          <h1 className="font-sans text-xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            className="h-9 rounded-full border border-line px-3 text-sm"
+            onClick={onLeave}
+          >
+            Leave
+          </button>
+          <button
+            type="button"
+            className="grid size-11 place-items-center rounded-full border border-line bg-bg text-fg"
+            aria-pressed={sound}
+            aria-label={sound ? "Mute sound" : "Turn sound on"}
+            onClick={() => {
+              unlockAudio()
+              setSound((on) => !on)
+            }}
+          >
+            {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </button>
+          <MicButton on={net.mic} toggle={() => net.setMic(!net.mic)} />
+        </div>
+      </header>
+      <div className="play">
+        <div className="play-board">
+          <Board
+            players={state.players}
+            active={state.phase.type === "won" ? state.phase.who : state.current}
+            mover={moverPoint(state)}
+            shake={shake}
+            champion={won}
+          />
+        </div>
+        <section className="dock">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="kicker">{state.phase.type === "won" ? "Winner" : "Now"}</p>
+              <h2
+                className={
+                  won
+                    ? "truncate font-sans text-3xl font-extrabold leading-none tracking-tight"
+                    : "truncate font-sans text-xl font-bold leading-tight"
+                }
+                style={{ color: `var(--color-seat-${turnSeat ?? "gold"})` }}
+              >
+                {state.phase.type === "won" ? state.players[state.phase.who]?.name : current?.name}
+              </h2>
+            </div>
+            <p className="min-w-0 flex-1 truncate text-right text-sm text-muted" aria-live="polite">
+              {state.banner}
+            </p>
+          </div>
+          <ul className="chip-row" data-count={state.players.length}>
+            {state.players.map((player, index) => (
+              <li
+                key={player.id ?? `${player.seat}-${index}`}
+                data-on={
+                  (state.phase.type === "won" && index === state.phase.who) ||
+                  (state.phase.type !== "won" && index === state.current)
+                    ? "true"
+                    : undefined
+                }
+                style={{ ["--seat" as string]: `var(--color-seat-${player.seat})` }}
+                className="min-w-0"
+              >
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className="size-3.5 shrink-0 rounded-full"
+                    style={{ background: `var(--color-seat-${player.seat})` }}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                    {player.name}
+                    {player.id === net.selfId ? " (you)" : ""}
+                  </span>
+                  {player.id && player.id !== net.selfId && player.kind !== "house" ? (
+                    <QuietButton muted={net.muted.includes(player.id)} toggle={() => player.id && net.toggleMute(player.id)} />
+                  ) : null}
+                </span>
+                <span className="block text-sm font-medium tabular-nums text-fg">
+                  {player.kind === "house" ? "Bot · " : ""}
+                  {player.pos === 0 ? "Start" : player.pos}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex items-center gap-2">
+            <Dice value={dieValue} spinning={state.phase.type === "rolling"} />
+            {state.phase.type === "won" && host ? (
+              <button
+                type="button"
+                className="h-12 flex-1 rounded-full bg-primary text-base font-semibold text-bg"
+                onClick={() => dispatch({ type: "rematch" })}
+              >
+                Rematch
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={
+                  mine
+                    ? "inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary text-base font-semibold text-bg"
+                    : "inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-line text-base font-semibold disabled:opacity-70"
+                }
+                disabled={!mine || animating}
+                onClick={roll}
+              >
+                <Dices size={18} />
+                {mine ? "Roll" : animating ? "Moving" : `Waiting`}
+              </button>
+            )}
+          </div>
         </section>
       </div>
     </main>
   )
+}
+
+
+function QuietButton({ muted, toggle }: { muted: boolean; toggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className="grid size-7 shrink-0 place-items-center rounded-full border border-line bg-bg text-fg"
+      aria-pressed={muted}
+      aria-label={muted ? "Hear this player again" : "Mute this player on your phone"}
+      onClick={toggle}
+    >
+      {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+    </button>
+  )
+}
+
+function MicButton({ on, toggle }: { on: boolean; toggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className={
+        on
+          ? "grid size-11 shrink-0 place-items-center rounded-full bg-primary text-bg"
+          : "grid size-11 shrink-0 place-items-center rounded-full border border-line bg-bg text-fg"
+      }
+      aria-pressed={on}
+      aria-label={on ? "Turn microphone off" : "Turn microphone on"}
+      onClick={() => {
+        unlockAudio()
+        toggle()
+      }}
+    >
+      {on ? <Mic size={18} /> : <MicOff size={18} />}
+    </button>
+  )
+}
+
+function audibleCue(state: GameState): SoundCue | null {
+  for (let i = state.cues.length - 1; i >= 0; i--) {
+    const cue = state.cues[i]
+    if (cue.kind === "dice" || cue.kind === "snake" || cue.kind === "ladder" || cue.kind === "win" || cue.kind === "bust") {
+      return { id: cue.id, kind: cue.kind }
+    }
+  }
+  return null
 }
 
 function lastDie(state: GameState) {

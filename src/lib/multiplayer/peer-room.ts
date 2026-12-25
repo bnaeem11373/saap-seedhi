@@ -65,6 +65,7 @@ export class PeerMesh {
   private helloTimer: ReturnType<typeof setInterval> | null = null
   private readonly far = new Map<string, string>()
   private readonly wireSeen = new Set<string>()
+  private readonly silenced = new Set<string>()
 
   constructor(private readonly opts: PeerMeshOptions) {}
 
@@ -135,6 +136,14 @@ export class PeerMesh {
     for (const link of targets) {
       if (link?.conn.open) link.conn.send(wire)
     }
+  }
+
+
+  setMuted(id: string, on: boolean) {
+    if (on) this.silenced.add(id)
+    else this.silenced.delete(id)
+    const audio = this.speakers.get(id)
+    if (audio) audio.muted = on
   }
 
   async setMic(on: boolean) {
@@ -511,6 +520,7 @@ export class PeerMesh {
       this.speakers.set(id, audio)
     }
     audio.srcObject = remote
+    audio.muted = this.silenced.has(id)
     void audio.play().catch(() => {})
   }
 
