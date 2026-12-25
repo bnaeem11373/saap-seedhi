@@ -1,4 +1,4 @@
-import { LINK_AT, type Seat } from "./rules"
+import { LINK_AT, type Seat } from "./rules.ts"
 
 export type PlayerKind = "human" | "house"
 
@@ -7,6 +7,7 @@ export type Player = {
   kind: PlayerKind
   seat: Seat
   pos: number
+  id?: string
 }
 
 export type CueKind = "dice" | "note" | "bust" | "snake" | "ladder" | "win"
@@ -38,6 +39,7 @@ export type Action =
   | { type: "tick"; dt: number; fast: boolean }
   | { type: "rematch" }
   | { type: "setup" }
+  | { type: "sync"; state: GameState }
 
 const ROLL_TIME = 0.78
 
@@ -278,6 +280,8 @@ export function reducer(state: GameState, action: Action): GameState {
     }
     case "setup":
       return { ...state, phase: { type: "setup" }, banner: "" }
+    case "sync":
+      return action.state
     default:
       return state
   }

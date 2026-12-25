@@ -2,7 +2,7 @@
 
 Snakes and ladders — the game from the back of a Ludo board.
 
-Two to four players on one screen. Mark a seat **Bot** and it rolls for itself. Climb the ladders, avoid the snakes, and land on 100.
+Two to four players on one screen, or online with a room code. Mark a seat **Bot** and it rolls for itself. Climb the ladders, avoid the snakes, and land on 100.
 
 ## Rules
 

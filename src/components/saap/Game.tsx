@@ -12,6 +12,7 @@ import { SEATS, type Seat } from "@/game/rules"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { moverPoint } from "./motion"
+import { OnlineEntry, OnlineMatch } from "./Online.tsx"
 
 const MEMORY_KEY = "saap-seedhi-v1"
 
@@ -60,6 +61,8 @@ export function SaapSeedhi() {
   const [sound, setSound] = useState(true)
   const [ready, setReady] = useState(false)
   const [shake, setShake] = useState(false)
+  const [link, setLink] = useState<{ code: string; name: string; host: boolean } | null>(null)
+  const [picking, setPicking] = useState(false)
   const reduceRef = useRef(false)
   const playedRef = useRef(0)
 
@@ -156,6 +159,10 @@ export function SaapSeedhi() {
   const mover = moverPoint(state)
   const activeIndex = state.phase.type === "won" ? state.phase.who : state.phase.type === "setup" ? -1 : state.current
 
+  if (link) {
+    return <OnlineMatch code={link.code} name={link.name} host={link.host} onLeave={() => setLink(null)} />
+  }
+
   return (
     <main className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-[1120px] items-center justify-between gap-3 px-2 pt-2 sm:px-5 sm:pt-5">
@@ -179,11 +186,20 @@ export function SaapSeedhi() {
       <div className="stage">
         <Board players={state.phase.type === "setup" ? [] : state.players} active={activeIndex} mover={mover} shake={shake} />
         <section className="panel flex flex-col gap-3">
-          {state.phase.type === "setup" ? (
+          {state.phase.type === "setup" && picking ? (
+            <OnlineEntry
+              onBack={() => setPicking(false)}
+              onJoin={(next) => {
+                unlockAudio()
+                setLink(next)
+              }}
+            />
+          ) : state.phase.type === "setup" ? (
             <Setup
               initialPlayers={state.players}
               exact={state.exact}
               wins={state.wins}
+              onOnline={() => setPicking(true)}
               onStart={(players, exact) => {
                 unlockAudio()
                 dispatch({ type: "start", players, exact })
@@ -307,11 +323,13 @@ function Setup({
   exact,
   wins,
   onStart,
+  onOnline,
 }: {
   initialPlayers: Player[]
   exact: boolean
   wins: Record<string, number>
   onStart: (players: Player[], exact: boolean) => void
+  onOnline: () => void
 }) {
   const [count, setCount] = useState(Math.min(4, Math.max(2, initialPlayers.length)))
   const [rows, setRows] = useState<Player[]>(() => {
@@ -392,6 +410,9 @@ function Setup({
       </label>
       <button type="submit" className="h-12 rounded-full bg-primary text-base font-semibold text-bg">
         Start match
+      </button>
+      <button type="button" className="h-11 rounded-full border border-line text-sm font-semibold" onClick={onOnline}>
+        Play online
       </button>
       <p className="text-sm text-muted">
         Cyan ladders climb. Red snakes drop you. Land on the square — passing over doesn’t count. A 1 off the start
