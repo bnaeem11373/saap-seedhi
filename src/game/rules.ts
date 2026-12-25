@@ -1,4 +1,4 @@
-export type Seat = "gold" | "jade" | "coral" | "ivory"
+export type Seat = "gold" | "jade" | "coral" | "ivory" | "violet" | "amber"
 export type LinkKind = "snake" | "ladder"
 
 export type Point = { x: number; y: number }
@@ -10,7 +10,7 @@ export type Link = {
   bow: number
 }
 
-export const SEATS: Seat[] = ["gold", "jade", "coral", "ivory"]
+export const SEATS: Seat[] = ["gold", "jade", "coral", "ivory", "violet", "amber"]
 
 /** Classic commercial board: trigger square → where you end. */
 export const LINKS: Link[] = [
@@ -22,7 +22,7 @@ export const LINKS: Link[] = [
   { start: 36, end: 44, kind: "ladder", bow: 0 },
   { start: 51, end: 67, kind: "ladder", bow: 0 },
   { start: 71, end: 91, kind: "ladder", bow: 0 },
-  { start: 80, end: 100, kind: "ladder", bow: 0 },
+  { start: 80, end: 97, kind: "ladder", bow: 0 },
   { start: 16, end: 6, kind: "snake", bow: 22 },
   { start: 47, end: 26, kind: "snake", bow: -42 },
   { start: 49, end: 11, kind: "snake", bow: 48 },
@@ -57,9 +57,9 @@ export function squareOrigin(n: number): Point {
 }
 
 export function porchPoint(index: number, count: number): Point {
-  const span = Math.max(1, count - 1)
-  const left = 500 - Math.min(320, 90 * span)
-  const step = count === 1 ? 0 : (Math.min(640, 180 * span)) / span
+  const left = 130
+  const right = 930
+  const step = count <= 1 ? 0 : (right - left) / Math.max(1, count - 1)
   return { x: left + step * index, y: 1006 }
 }
 
