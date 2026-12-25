@@ -13,17 +13,21 @@ import {
 } from "@/game/rules"
 
 const SEAT_FILL: Record<Seat, string> = {
-  gold: "var(--color-primary)",
-  jade: "var(--color-fg)",
-  coral: "var(--color-danger)",
-  ivory: "var(--color-good)",
+  gold: "var(--color-seat-gold)",
+  jade: "var(--color-seat-jade)",
+  coral: "var(--color-seat-coral)",
+  ivory: "var(--color-seat-ivory)",
+  violet: "var(--color-seat-violet)",
+  amber: "var(--color-seat-amber)",
 }
 
 const SEAT_OFFSET: Record<Seat, Point> = {
-  gold: { x: -15, y: -13 },
-  jade: { x: 15, y: -13 },
-  coral: { x: -15, y: 14 },
-  ivory: { x: 15, y: 14 },
+  gold: { x: -16, y: -14 },
+  jade: { x: 16, y: -14 },
+  coral: { x: -16, y: 14 },
+  ivory: { x: 16, y: 14 },
+  violet: { x: 0, y: -18 },
+  amber: { x: 0, y: 18 },
 }
 
 export type BoardPlayer = {
@@ -37,6 +41,7 @@ type Props = {
   active: number
   mover: { index: number; point: Point } | null
   shake: boolean
+  champion?: boolean
 }
 
 function chevron(n: number, origin: Point, cell: number) {
@@ -57,14 +62,14 @@ function chevron(n: number, origin: Point, cell: number) {
   return `M ${bx + px * 4} ${by + py * 4} L ${tipx} ${tipy} L ${bx - px * 4} ${by - py * 4}`
 }
 
-export function Board({ players, active, mover, shake }: Props) {
+export function Board({ players, active, mover, shake, champion = false }: Props) {
   const snakes = LINKS.filter((link) => link.kind === "snake")
   const ladders = LINKS.filter((link) => link.kind === "ladder")
   const cell = cellSize()
 
   return (
     <div className={shake ? "board-frame board-shake" : "board-frame"}>
-      <svg viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} role="img" aria-label="Snakes and ladders board, squares 1 to 100">
+      <svg viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Snakes and ladders board, squares 1 to 100">
         <defs>
           <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
             <feDropShadow dx="0" dy="1" stdDeviation="1.2" floodColor="#03080f" floodOpacity="0.65" />
@@ -220,31 +225,53 @@ export function Board({ players, active, mover, shake }: Props) {
             ? { x: base.x + SEAT_OFFSET[player.seat].x, y: base.y + SEAT_OFFSET[player.seat].y }
             : base
           const glyph = player.name.trim().charAt(0).toUpperCase() || "?"
-          const ring = player.seat === "gold" ? "var(--color-fg)" : "var(--color-primary)"
+          const won = champion && index === active
+          const on = index === active
+          const cell = cellSize()
+          const home = player.pos > 0 && !moving ? squareOrigin(player.pos) : null
           return (
-            <g key={`${player.seat}-${index}`} filter="url(#soft)">
-              {index === active ? (
-                <circle cx={point.x} cy={point.y} r={crowd ? 20 : 24} fill="none" stroke={ring} strokeWidth="2.5" />
+            <g key={`${index}-${player.seat}`} className={won ? "winner-piece" : undefined}>
+              {home ? (
+                <rect
+                  x={home.x + 5}
+                  y={home.y + 5}
+                  width={cell - 10}
+                  height={cell - 10}
+                  rx="12"
+                  fill={SEAT_FILL[player.seat]}
+                  opacity={on ? 0.42 : 0.28}
+                />
               ) : null}
-              <circle
-                cx={point.x}
-                cy={point.y}
-                r={crowd ? 14 : 16}
-                fill={SEAT_FILL[player.seat]}
-                stroke="var(--color-bg)"
-                strokeWidth="2.5"
-              />
-              <text
-                x={point.x}
-                y={point.y + 5}
-                textAnchor="middle"
-                fill="var(--color-bg)"
-                fontFamily="var(--font-sans)"
-                fontSize="15"
-                fontWeight="700"
-              >
-                {glyph}
-              </text>
+              <g filter="url(#soft)">
+                <circle cx={point.x} cy={point.y} r={won ? 34 : on ? 28 : 24} fill={SEAT_FILL[player.seat]} opacity={on ? 0.35 : 0.22} />
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={won ? 26 : on ? 22 : 18}
+                  fill="none"
+                  stroke={SEAT_FILL[player.seat]}
+                  strokeWidth={on ? 4 : 3}
+                />
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={won ? 20 : on ? 16 : 14}
+                  fill={SEAT_FILL[player.seat]}
+                  stroke="var(--color-bg)"
+                  strokeWidth="2.5"
+                />
+                <text
+                  x={point.x}
+                  y={point.y + (won ? 6 : 5)}
+                  textAnchor="middle"
+                  fill="var(--color-bg)"
+                  fontFamily="var(--font-sans)"
+                  fontSize={won ? 16 : 14}
+                  fontWeight="700"
+                >
+                  {glyph}
+                </text>
+              </g>
             </g>
           )
         })}
