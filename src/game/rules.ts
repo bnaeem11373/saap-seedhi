@@ -37,8 +37,8 @@ export const LINKS: Link[] = [
 
 export const LINK_AT = new Map(LINKS.map((link) => [link.start, link]))
 
-export const VIEW = { w: 1000, h: 1100 }
-const GRID = { x: 40, y: 40, size: 920 }
+export const VIEW = { w: 1000, h: 1040 }
+const GRID = { x: 28, y: 28, size: 940 }
 const CELL = GRID.size / 10
 
 export function squareCenter(n: number): Point {
@@ -60,7 +60,7 @@ export function porchPoint(index: number, count: number): Point {
   const span = Math.max(1, count - 1)
   const left = 500 - Math.min(320, 90 * span)
   const step = count === 1 ? 0 : (Math.min(640, 180 * span)) / span
-  return { x: left + step * index, y: 1044 }
+  return { x: left + step * index, y: 1006 }
 }
 
 export type Curve = { head: Point; tail: Point; c1: Point; c2: Point; d: string }

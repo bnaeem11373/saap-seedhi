@@ -43,10 +43,10 @@ const ROLL_TIME = 0.78
 
 export function defaultRoster(): Player[] {
   return [
-    { name: "You", kind: "human", seat: "gold", pos: 0 },
-    { name: "House", kind: "house", seat: "jade", pos: 0 },
-    { name: "Mina", kind: "house", seat: "coral", pos: 0 },
-    { name: "Dev", kind: "house", seat: "ivory", pos: 0 },
+    { name: "Player 1", kind: "human", seat: "gold", pos: 0 },
+    { name: "Bot", kind: "house", seat: "jade", pos: 0 },
+    { name: "Player 3", kind: "human", seat: "coral", pos: 0 },
+    { name: "Player 4", kind: "human", seat: "ivory", pos: 0 },
   ]
 }
 

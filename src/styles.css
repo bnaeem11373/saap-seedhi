@@ -61,7 +61,7 @@
   width: min(1120px, 100%);
   max-width: 100%;
   margin-inline: auto;
-  padding: 0.25rem 0.75rem 1.25rem;
+  padding: 0.25rem 0.5rem 1rem;
   align-items: start;
 }
 
@@ -90,8 +90,8 @@
 
 @media (max-width: 959px) {
   .board-frame svg {
-    width: auto;
-    max-height: 52dvh;
+    width: 100%;
+    max-height: 68dvh;
     margin-inline: auto;
   }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react"
-import { Bot, Dices, RotateCcw, Users, Volume2, VolumeX } from "lucide-react"
+import { Dices, RotateCcw, Users, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
 import {
   defaultRoster,
@@ -158,7 +158,7 @@ export function SaapSeedhi() {
 
   return (
     <main className="min-h-dvh">
-      <header className="mx-auto flex w-full max-w-[1120px] items-center justify-between gap-3 px-3 pt-3 sm:px-5 sm:pt-5">
+      <header className="mx-auto flex w-full max-w-[1120px] items-center justify-between gap-3 px-2 pt-2 sm:px-5 sm:pt-5">
         <div>
           <p className="kicker">From the back of the Ludo board</p>
           <h1 className="font-sans text-3xl font-bold leading-none tracking-tight text-fg sm:text-4xl">Saap Seedhi</h1>
@@ -230,7 +230,7 @@ export function SaapSeedhi() {
                   }}
                 >
                   <Dices size={18} />
-                  {canRoll ? "Roll" : animating ? "Moving" : current?.kind === "house" ? `${current.name} rolling` : "Moving"}
+                  {canRoll ? "Roll" : animating ? "Moving" : current?.kind === "house" ? "Bot rolling" : "Moving"}
                 </button>
               )}
               <ul className="flex flex-col gap-1.5">
@@ -248,7 +248,9 @@ export function SaapSeedhi() {
                     >
                       <span className={`size-3 shrink-0 rounded-full ${SEAT_CLASS[player.seat]} ring-1 ring-bg`} />
                       <span className="min-w-0 flex-1 truncate font-medium">{player.name}</span>
-                      {player.kind === "house" ? <Bot size={14} className="shrink-0 text-primary" aria-label="Rolls itself" /> : null}
+                      {player.kind === "house" && !/bot/i.test(player.name) ? (
+                        <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-primary">Bot</span>
+                      ) : null}
                       <span className="shrink-0 text-sm tabular-nums text-muted">
                         {player.pos === 0 ? "Start" : player.pos}
                       </span>
@@ -332,7 +334,7 @@ function Setup({
       <div>
         <p className="kicker">Pass and play</p>
         <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight">Who’s at the board?</h2>
-        <p className="text-sm text-muted">House rolls for itself. Everyone else takes a turn on this screen.</p>
+        <p className="text-sm text-muted">A bot rolls for itself. Players take their turn on this screen.</p>
       </div>
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Number of players">
         {[2, 3, 4].map((n) => (
@@ -407,14 +409,14 @@ function KindSwitch({ kind, onChange }: { kind: PlayerKind; onChange: (kind: Pla
         className={kind === "human" ? "h-10 rounded-full bg-primary px-3 text-sm font-semibold text-bg" : "h-10 rounded-full px-3 text-sm"}
         onClick={() => onChange("human")}
       >
-        You
+        Player
       </button>
       <button
         type="button"
         className={kind === "house" ? "h-10 rounded-full bg-primary px-3 text-sm font-semibold text-bg" : "h-10 rounded-full px-3 text-sm"}
         onClick={() => onChange("house")}
       >
-        House
+        Bot
       </button>
     </div>
   )

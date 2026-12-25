@@ -70,9 +70,9 @@ export function Board({ players, active, mover, shake }: Props) {
             <feDropShadow dx="0" dy="1" stdDeviation="1.2" floodColor="#03080f" floodOpacity="0.65" />
           </filter>
         </defs>
-        <rect x="10" y="10" width="980" height="980" rx="34" fill="var(--color-bg-dim)" />
-        <rect x="18" y="18" width="964" height="964" rx="28" fill="none" stroke="var(--color-line)" strokeWidth="3" />
-        <rect x="26" y="26" width="948" height="948" rx="22" fill="none" stroke="var(--color-primary)" strokeWidth="1.25" opacity="0.55" />
+        <rect x="8" y="8" width="984" height="968" rx="34" fill="var(--color-bg-dim)" />
+        <rect x="16" y="16" width="968" height="952" rx="28" fill="none" stroke="var(--color-line)" strokeWidth="3" />
+        <rect x="24" y="24" width="952" height="936" rx="22" fill="none" stroke="var(--color-primary)" strokeWidth="1.25" opacity="0.55" />
         {Array.from({ length: 100 }, (_, i) => {
           const n = i + 1
           const origin = squareOrigin(n)
@@ -192,13 +192,13 @@ export function Board({ players, active, mover, shake }: Props) {
             </g>
           )
         })}
-        <rect x="36" y="1004" width="928" height="72" rx="18" fill="var(--color-surface)" stroke="var(--color-line)" />
+        <rect x="28" y="984" width="944" height="44" rx="14" fill="var(--color-surface)" stroke="var(--color-line)" />
         <text
-          x="56"
-          y="1048"
+          x="46"
+          y="1012"
           fill="var(--color-muted)"
           fontFamily="var(--font-sans)"
-          fontSize="15"
+          fontSize="14"
           fontWeight="650"
           letterSpacing="3"
         >

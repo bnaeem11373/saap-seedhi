@@ -2,7 +2,7 @@
 
 Snakes and ladders — the game from the back of a Ludo board.
 
-Two to four players on one screen. Anyone marked **House** rolls for themselves. Climb the jade ladders, avoid the coral snakes, and land on 100.
+Two to four players on one screen. Mark a seat **Bot** and it rolls for itself. Climb the ladders, avoid the snakes, and land on 100.
 
 ## Rules
 
