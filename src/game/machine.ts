@@ -27,6 +27,7 @@ export type GameState = {
   current: number
   phase: Phase
   exact: boolean
+  sixes: number
   cues: Cue[]
   banner: string
   wins: Record<string, number>
@@ -36,7 +37,7 @@ export type Action =
   | { type: "hydrate"; exact: boolean; wins: Record<string, number> }
   | { type: "start"; players: Player[]; exact: boolean }
   | { type: "roll"; value: number }
-  | { type: "tick"; dt: number; fast: boolean }
+  | { type: "tick"; dt: number; fast: boolean; coast?: boolean }
   | { type: "rematch" }
   | { type: "setup" }
   | { type: "sync"; state: GameState }
@@ -49,6 +50,8 @@ export function defaultRoster(): Player[] {
     { name: "Bot", kind: "house", seat: "jade", pos: 0 },
     { name: "Player 3", kind: "human", seat: "coral", pos: 0 },
     { name: "Player 4", kind: "human", seat: "ivory", pos: 0 },
+    { name: "Player 5", kind: "human", seat: "violet", pos: 0 },
+    { name: "Player 6", kind: "human", seat: "amber", pos: 0 },
   ]
 }
 
@@ -58,6 +61,7 @@ export function initialState(): GameState {
     current: 0,
     phase: { type: "setup" },
     exact: true,
+    sixes: 0,
     cues: [],
     banner: "",
     wins: {},
@@ -107,6 +111,14 @@ function uniqueNames(players: Player[]): Player[] {
   })
 }
 
+function nextSeat(state: GameState, who: number) {
+  return (who + 1) % state.players.length
+}
+
+function afterMove(state: GameState, who: number): GameState {
+  return toTurn({ ...state, sixes: 0 }, nextSeat(state, who))
+}
+
 function voice(name: string, you: string, other: string) {
   return name === "You" ? you : other
 }
@@ -117,7 +129,7 @@ function finishRide(state: GameState): GameState {
   const players = setPos(state.players, phase.who, phase.to)
   const next = { ...state, players }
   if (phase.to === 100) return win(next, phase.who)
-  return toTurn(next, (phase.who + 1) % next.players.length)
+  return afterMove(next, phase.who)
 }
 
 function land(state: GameState, who: number, square: number, instant: boolean): GameState {
@@ -147,7 +159,7 @@ function land(state: GameState, who: number, square: number, instant: boolean): 
     square = link.end
   }
   if (square === 100) return win(next, who)
-  return toTurn(next, (who + 1) % next.players.length)
+  return afterMove(next, who)
 }
 
 function win(state: GameState, who: number): GameState {
@@ -156,8 +168,8 @@ function win(state: GameState, who: number): GameState {
   return pushCue(
     { ...state, wins, phase: { type: "won", who }, current: who },
     "win",
-    voice(name, "You reach 100", `${name} reaches 100`),
-    "Square 100",
+    voice(name, "You win the board", `${name} wins the board`),
+    voice(name, "You win the board", `${name} wins the board`),
   )
 }
 
@@ -165,17 +177,44 @@ function finishRolling(state: GameState, value: number, instant: boolean): GameS
   const who = state.current
   const name = playerName(state, who)
   const from = state.players[who]?.pos ?? 0
-  let dest = from + value
   const noted = pushCue(state, "note", voice(name, `You rolled ${value}`, `${name} rolled ${value}`))
+  if (value === 6 && state.sixes >= 2) {
+    return toTurn(
+      pushCue(
+        { ...noted, sixes: 0 },
+        "bust",
+        voice(name, "Three sixes — you lose your turn", `Three sixes — ${name} loses the turn`),
+      ),
+      nextSeat(state, who),
+      true,
+    )
+  }
+  if (value === 6) {
+    const count = state.sixes + 1
+    const line = count === 1 ? "Six — roll again" : "Two sixes — roll again"
+    return {
+      ...toTurn({ ...noted, sixes: count }, who, true),
+      banner: voice(name, line, `${name}: ${line}`),
+    }
+  }
+  const span = value + state.sixes * 6
+  const rolled: GameState = pushCue(
+    { ...noted, sixes: 0 },
+    "note",
+    state.sixes > 0
+      ? voice(name, `You rolled ${value} — moving ${span}`, `${name} rolled ${value} — moving ${span}`)
+      : voice(name, `You rolled ${value}`, `${name} rolled ${value}`),
+  )
+  let dest = from + span
   if (dest > 100) {
     if (state.exact) {
       return toTurn(
         pushCue(
-          noted,
+          rolled,
           "bust",
           voice(name, "Too far — you need an exact roll", `Too far — ${name} needs an exact roll`),
         ),
-        (who + 1) % state.players.length,
+        nextSeat(state, who),
         true,
       )
     }
@@ -184,13 +223,46 @@ function finishRolling(state: GameState, value: number, instant: boolean): GameS
   if (!instant) {
     const path: number[] = []
     for (let square = from + 1; square <= dest; square++) path.push(square)
-    if (path.length === 0) return toTurn(noted, (who + 1) % state.players.length)
+    if (path.length === 0) return afterMove(rolled, who)
     return {
-      ...noted,
+      ...rolled,
       phase: { type: "walking", who, path, index: 0, t: 0, fromPos: from },
     }
   }
-  return land(noted, who, dest, true)
+  return land(rolled, who, dest, true)
+}
+
+function coastPhase(state: GameState, dt: number): GameState {
+  const phase = state.phase
+  if (phase.type === "rolling") {
+    const elapsed = Math.min(ROLL_TIME - 0.04, phase.elapsed + dt)
+    if (elapsed === phase.elapsed) return state
+    return { ...state, phase: { ...phase, elapsed } }
+  }
+  if (phase.type === "walking") {
+    const glide = Math.min(1.6, Math.max(0.55, phase.path.length * 0.18)) / Math.max(1, phase.path.length)
+    let t = phase.t + dt / glide
+    let index = phase.index
+    let fromPos = phase.fromPos
+    let players = state.players
+    const last = Math.max(0, phase.path.length - 1)
+    while (t >= 1 && index < last) {
+      const landed = phase.path[index]
+      players = setPos(players, phase.who, landed)
+      fromPos = landed
+      index += 1
+      t -= 1
+    }
+    if (index >= last) t = Math.min(t, 0.98)
+    return { ...state, players, phase: { ...phase, t, index, fromPos } }
+  }
+  if (phase.type === "riding") {
+    const ride = phase.kind === "snake" ? 0.86 : 0.74
+    const t = Math.min(0.98, phase.t + dt / ride)
+    if (t === phase.t) return state
+    return { ...state, phase: { ...phase, t } }
+  }
+  return state
 }
 
 function snap(state: GameState): GameState {
@@ -211,7 +283,7 @@ export function reducer(state: GameState, action: Action): GameState {
       return { ...state, exact: action.exact, wins: action.wins }
     }
     case "start": {
-      const players = uniqueNames(action.players).slice(0, 4)
+      const players = uniqueNames(action.players).slice(0, 6)
       if (players.length < 2) return state
       const next: GameState = {
         ...state,
@@ -219,6 +291,7 @@ export function reducer(state: GameState, action: Action): GameState {
         current: 0,
         phase: { type: "turn" },
         exact: action.exact,
+        sixes: 0,
         cues: [],
         banner: turnBanner(players[0]),
       }
@@ -234,17 +307,18 @@ export function reducer(state: GameState, action: Action): GameState {
       )
     }
     case "tick": {
+      if (action.coast) return coastPhase(state, action.dt)
       const phase = state.phase
       if (phase.type !== "rolling" && phase.type !== "walking" && phase.type !== "riding") return state
-      if (action.dt > 0.25 || action.fast) return snap(state)
+      if (action.dt > 0.8 || action.fast) return snap(state)
       if (phase.type === "rolling") {
         const elapsed = phase.elapsed + action.dt
         if (elapsed < ROLL_TIME) return { ...state, phase: { ...phase, elapsed } }
         return finishRolling(state, phase.value, false)
       }
       if (phase.type === "walking") {
-        const step = 0.15
-        let t = phase.t + action.dt / step
+        const glide = Math.min(1.6, Math.max(0.55, phase.path.length * 0.18)) / phase.path.length
+        let t = phase.t + action.dt / glide
         let index = phase.index
         let fromPos = phase.fromPos
         let players = state.players
@@ -274,6 +348,7 @@ export function reducer(state: GameState, action: Action): GameState {
         players,
         current: 0,
         phase: { type: "turn" },
+        sixes: 0,
         cues: [],
         banner: turnBanner(players[0]),
       }

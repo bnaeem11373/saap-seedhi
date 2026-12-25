@@ -457,10 +457,10 @@ export class PeerMesh {
   }
 
   private publish(env: Envelope) {
-    // Piece motion stays on the direct link. The shared relay only carries
-    // joins, rolls, and settled boards, so a third phone is not drowned out.
-    if (env.t === "game" && !!env.data && typeof env.data === "object" && (env.data as { t?: string }).t === "motion") return
-    this.wire?.send(JSON.stringify(env), true)
+    const motion =
+      env.t === "game" && !!env.data && typeof env.data === "object" && (env.data as { t?: string }).t === "motion"
+    // Roll frames are coalesced. Joins and settled boards still go out immediately.
+    this.wire?.send(JSON.stringify(env), !motion)
   }
 
   private nonce() {

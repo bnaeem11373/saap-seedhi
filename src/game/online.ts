@@ -16,7 +16,7 @@ export function normalizeCode(raw: string): string {
 export function playersFromPeers(self: { id: string; name: string }, peers: { id: string; name: string }[]): Player[] {
   const all = [self, ...peers.filter((peer) => peer.id !== self.id)]
   all.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  return all.slice(0, 4).map((peer, index) => ({
+  return all.slice(0, 6).map((peer, index) => ({
     id: peer.id,
     name: peer.name.trim().slice(0, 16) || "Player",
     kind: "human" as const,
@@ -31,16 +31,24 @@ export function isMyTurn(state: GameState, selfId: string): boolean {
   return Boolean(player && player.kind === "human" && player.id === selfId)
 }
 
+export type SoundCue = { id: number; kind: "dice" | "snake" | "ladder" | "win" | "bust" }
+
 export type Wire =
   | { t: "roll" }
   | { t: "state"; seq: number; state: GameState }
-  | { t: "motion"; seq: number; players: Player[]; phase: Phase; banner: string }
-
-const MOVE = new Set(["rolling", "walking", "riding"])
+  | { t: "motion"; seq: number; players: Player[]; phase: Phase; banner: string; cue?: SoundCue | null }
 
 export function parseWire(data: unknown): Wire | null {
   if (!data || typeof data !== "object") return null
-  const msg = data as { t?: string; seq?: unknown; state?: GameState; players?: Player[]; phase?: Phase; banner?: string }
+  const msg = data as {
+    t?: string
+    seq?: unknown
+    state?: GameState
+    players?: Player[]
+    phase?: Phase
+    banner?: string
+    cue?: SoundCue | null
+  }
   if (msg.t === "roll") return { t: "roll" }
   if (msg.t === "state" && typeof msg.seq === "number" && msg.state && Array.isArray(msg.state.players)) {
     return { t: "state", seq: msg.seq, state: msg.state }
@@ -53,22 +61,50 @@ export function parseWire(data: unknown): Wire | null {
     typeof msg.phase === "object" &&
     typeof msg.banner === "string"
   ) {
-    return { t: "motion", seq: msg.seq, players: msg.players, phase: msg.phase, banner: msg.banner }
+    return { t: "motion", seq: msg.seq, players: msg.players, phase: msg.phase, banner: msg.banner, cue: soundCue(msg.cue) }
   }
   return null
 }
 
+const SOUND_KINDS = new Set(["dice", "snake", "ladder", "win", "bust"])
+
+function soundCue(cue: SoundCue | null | undefined): SoundCue | null {
+  if (!cue || typeof cue.id !== "number" || !SOUND_KINDS.has(cue.kind)) return null
+  return { id: cue.id, kind: cue.kind }
+}
+
 export function applyNet(state: GameState, seen: number, msg: Wire): { state: GameState; seen: number } | null {
-  if (msg.t === "roll" || msg.seq < seen) return null
+  if (msg.t === "roll" || msg.seq <= seen) return null
   if (msg.t === "motion") {
-    const settled = state.phase.type === "turn" || state.phase.type === "won" || state.phase.type === "setup"
-    if (settled && MOVE.has(msg.phase.type)) return null
+    if (phaseBehind(state.phase, msg.phase)) return null
     return {
       seen: msg.seq,
       state: { ...state, players: msg.players, phase: msg.phase, banner: msg.banner },
     }
   }
   return { seen: msg.seq, state: msg.state }
+}
+
+/** Guest already glided past this snapshot, so a late frame must not rewind the piece. */
+function phaseBehind(local: Phase, incoming: Phase): boolean {
+  if (local.type !== incoming.type) return false
+  if (local.type === "rolling" && incoming.type === "rolling") {
+    return incoming.value === local.value && incoming.elapsed + 0.03 < local.elapsed
+  }
+  if (local.type === "walking" && incoming.type === "walking") {
+    if (incoming.who !== local.who || incoming.path.join() !== local.path.join()) return false
+    if (incoming.index < local.index) return true
+    return incoming.index === local.index && incoming.t + 0.03 < local.t
+  }
+  if (local.type === "riding" && incoming.type === "riding") {
+    return (
+      incoming.who === local.who &&
+      incoming.from === local.from &&
+      incoming.to === local.to &&
+      incoming.t + 0.03 < local.t
+    )
+  }
+  return false
 }
 
 /** Host and guest end on the same squares when the guest applies the host's commits. */
@@ -89,6 +125,7 @@ function blank(): GameState {
     current: 0,
     phase: { type: "setup" },
     exact: true,
+    sixes: 0,
     cues: [],
     banner: "",
     wins: {},

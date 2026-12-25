@@ -149,14 +149,14 @@ function Match({
     state.phase.type === "rolling" || state.phase.type === "walking" || state.phase.type === "riding"
 
   useEffect(() => {
-    if (!host || !animating) return
+    if (!animating) return
     let frame = 0
     let last = performance.now()
     const loop = (now: number) => {
       const raw = (now - last) / 1000
       last = now
       const dt = raw > 0.25 ? raw : Math.min(0.05, raw)
-      dispatch({ type: "tick", dt, fast: reduceRef.current })
+      dispatch({ type: "tick", dt, fast: reduceRef.current, coast: !host })
       frame = requestAnimationFrame(loop)
     }
     frame = requestAnimationFrame(loop)
