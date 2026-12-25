@@ -8,8 +8,8 @@ const BROKERS = ["1.peerjs.com", "0.peerjs.com"]
 const GRACE_MS = 120_000
 
 type Envelope =
-  | { t: "hello"; id: string; name: string; n?: string }
-  | { t: "roster"; peers: { id: string; name: string; connectionState: PeerInfo["connectionState"] }[]; n?: string }
+  | { t: "hello"; id: string; name: string; seat?: string; n?: string }
+  | { t: "roster"; peers: { id: string; name: string; seat?: string; connectionState: PeerInfo["connectionState"] }[]; n?: string }
   | { t: "game"; from: string; data: unknown; n?: string }
   | { t: "bye"; id?: string; n?: string }
 
@@ -63,9 +63,17 @@ export class PeerMesh {
   private PeerCtor: PeerCtor | null = null
   private wire: RoomWire | null = null
   private helloTimer: ReturnType<typeof setInterval> | null = null
-  private readonly far = new Map<string, string>()
+  private readonly far = new Map<string, { name: string; seat?: string }>()
   private readonly wireSeen = new Set<string>()
   private readonly silenced = new Set<string>()
+  private seat = ""
+
+  setSeat(seat: string) {
+    if (this.seat === seat) return
+    this.seat = seat
+    this.publishHello()
+    this.emitPeers()
+  }
 
   constructor(private readonly opts: PeerMeshOptions) {}
 
@@ -286,7 +294,7 @@ export class PeerMesh {
       const pending = this.grace.get(gameId)
       if (pending) clearTimeout(pending)
       this.grace.delete(gameId)
-      conn.send({ t: "hello", id: this.opts.selfId, name: this.opts.name, n: this.nonce() } satisfies Envelope)
+      conn.send({ t: "hello", id: this.opts.selfId, name: this.opts.name, seat: this.seat || undefined, n: this.nonce() } satisfies Envelope)
       if (this.mic && this.stream) this.callEveryone()
       this.emitPeers()
     })
@@ -297,7 +305,7 @@ export class PeerMesh {
         gameId = msg.id
         name = msg.name || name
         save("connected")
-        this.noteFar(gameId, name)
+        this.noteFar(gameId, name, msg.seat)
         return
       }
       this.onData(gameId, raw)
@@ -324,7 +332,7 @@ export class PeerMesh {
     if (msg.n && !this.fresh(msg.n)) return
     if (msg.t === "hello") {
       if (msg.id === this.opts.selfId) return
-      this.noteFar(msg.id, msg.name)
+      this.noteFar(msg.id, msg.name, msg.seat)
       return
     }
     if (msg.t === "roster" && !this.opts.host) {
@@ -332,7 +340,14 @@ export class PeerMesh {
       this.opts.onPeersChanged?.(
         msg.peers
           .filter((peer) => peer.id !== this.opts.selfId)
-          .map((peer) => ({ id: peer.id, name: peer.name, connectionState: peer.connectionState, candidateType: null, rttMs: null })),
+          .map((peer) => ({
+            id: peer.id,
+            name: peer.name,
+            seat: peer.seat,
+            connectionState: peer.connectionState,
+            candidateType: null,
+            rttMs: null,
+          })),
       )
       return
     }
@@ -393,8 +408,8 @@ export class PeerMesh {
     const peers = this.listedPeers()
     if (this.opts.host) {
       const roster = [
-        { id: this.opts.selfId, name: this.opts.name, connectionState: "connected" as const },
-        ...peers.map((peer) => ({ id: peer.id, name: peer.name, connectionState: peer.connectionState })),
+        { id: this.opts.selfId, name: this.opts.name, seat: this.seat || undefined, connectionState: "connected" as const },
+        ...peers.map((peer) => ({ id: peer.id, name: peer.name, seat: peer.seat, connectionState: peer.connectionState })),
       ]
       const wire = { t: "roster" as const, peers: roster, n: this.nonce() }
       this.publish(wire)
@@ -410,14 +425,15 @@ export class PeerMesh {
 
   private listedPeers() {
     const map = new Map<string, PeerInfo>()
-    for (const [id, name] of this.far) {
-      map.set(id, { id, name, connectionState: "connected", candidateType: null, rttMs: null })
+    for (const [id, info] of this.far) {
+      map.set(id, { id, name: info.name, seat: info.seat, connectionState: "connected", candidateType: null, rttMs: null })
     }
     for (const [id, link] of this.links) {
-      const viaRelay = this.far.has(id)
+      const viaRelay = this.far.get(id)
       map.set(id, {
         id,
-        name: link.name || this.far.get(id) || "Player",
+        name: link.name || viaRelay?.name || "Player",
+        seat: viaRelay?.seat,
         connectionState: link.state === "connected" || viaRelay ? "connected" : link.state,
         candidateType: null,
         rttMs: null,
@@ -427,7 +443,7 @@ export class PeerMesh {
   }
 
   private publishHello() {
-    this.publish({ t: "hello", id: this.opts.selfId, name: this.opts.name, n: this.nonce() })
+    this.publish({ t: "hello", id: this.opts.selfId, name: this.opts.name, seat: this.seat || undefined, n: this.nonce() })
   }
 
   private onWire(msg: Envelope) {
@@ -435,17 +451,19 @@ export class PeerMesh {
     if (msg.t === "hello") {
       if (msg.n && !this.fresh(msg.n)) return
       if (msg.id === this.opts.selfId) return
-      this.noteFar(msg.id, msg.name)
+      this.noteFar(msg.id, msg.name, msg.seat)
       return
     }
     const from = msg.t === "game" ? msg.from : msg.t === "bye" ? msg.id || "relay" : "relay"
     this.onData(from, msg)
   }
 
-  private noteFar(id: string, name: string) {
+  private noteFar(id: string, name: string, seat?: string) {
     if (!id || id === this.opts.selfId) return
-    const same = this.far.get(id) === name
-    this.far.set(id, name)
+    const prev = this.far.get(id)
+    const next = { name: name || prev?.name || "Player", seat: seat || prev?.seat }
+    const same = prev?.name === next.name && prev?.seat === next.seat
+    this.far.set(id, next)
     const link = this.links.get(id)
     if (link && link.state !== "connected") {
       link.state = "connected"

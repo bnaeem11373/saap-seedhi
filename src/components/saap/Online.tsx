@@ -12,6 +12,7 @@ import {
   type SoundCue,
   type Wire,
 } from "@/game/online"
+import { SEATS, type Seat } from "@/game/rules"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
@@ -113,6 +114,8 @@ function Match({
   onLeave: () => void
 }) {
   const net = useP2PRoom({ room: code, name, host })
+  const [claim, setClaim] = useState<Seat | null>(null)
+  const [colorOpen, setColorOpen] = useState(false)
   const [state, dispatch] = useReducer(reducer, undefined, initialState)
   const [sound, setSound] = useState(true)
   const [shake, setShake] = useState(false)
@@ -286,7 +289,11 @@ function Match({
   const lobby = state.phase.type === "setup"
   const mine = isMyTurn(state, net.selfId)
   const connected = net.peers.filter((peer) => peer.connectionState === "connected")
-  const roster = playersFromPeers({ id: net.selfId, name }, net.peers.map((peer) => ({ id: peer.id, name: peer.name })))
+  const roster = playersFromPeers(
+    { id: net.selfId, name, seat: claim ?? undefined },
+    net.peers.map((peer) => ({ id: peer.id, name: peer.name, seat: peer.seat })),
+  )
+  const mineSeat = roster.find((player) => player.id === net.selfId)?.seat
 
   useEffect(() => {
     if (!host || state.phase.type !== "turn") return
@@ -322,8 +329,13 @@ function Match({
   }
 
   if (lobby) {
+    const taken = (seat: Seat) => roster.some((player) => player.id !== net.selfId && player.seat === seat)
     return (
-      <main className="shell">
+      <main
+        className="shell"
+        data-turn={mineSeat}
+        style={{ ["--turn" as string]: `var(--color-seat-${mineSeat ?? "gold"})` }}
+      >
         <header className="mx-auto flex w-full max-w-[32rem] items-center justify-between gap-3 px-3 pt-3">
           <div>
             <p className="kicker">Online</p>
@@ -361,7 +373,25 @@ function Match({
               const id = player.id
               return (
                 <li key={player.id} className="flex items-center gap-2 rounded-xl px-1 py-1">
-                  <span className={`size-3 shrink-0 rounded-full ${ok ? "bg-primary" : "bg-danger"}`} />
+                  {player.id === net.selfId ? (
+                    <SeatDot
+                      seat={player.seat}
+                      open={colorOpen}
+                      taken={taken}
+                      onToggle={() => setColorOpen((open) => !open)}
+                      onClose={() => setColorOpen(false)}
+                      onPick={(seat) => {
+                        setClaim(seat)
+                        net.setSeat(seat)
+                        setColorOpen(false)
+                      }}
+                    />
+                  ) : (
+                    <span
+                      className="size-8 shrink-0 rounded-full"
+                      style={{ background: `var(--color-seat-${player.seat})` }}
+                    />
+                  )}
                   <span className="min-w-0 flex-1 truncate font-medium">{player.name}</span>
                   {!here && id ? <QuietButton muted={net.muted.includes(id)} toggle={() => net.toggleMute(id)} /> : null}
                   <span className="text-xs text-muted">{here ? "You" : ok ? "In" : "Connecting"}</span>
@@ -396,7 +426,12 @@ function Match({
   const won = state.phase.type === "won"
 
   return (
-    <main className="shell" data-turn={turnSeat} data-won={won ? "true" : undefined}>
+    <main
+      className="shell"
+      data-turn={turnSeat}
+      data-won={won ? "true" : undefined}
+      style={{ ["--turn" as string]: `var(--color-seat-${turnSeat ?? "gold"})` }}
+    >
       <header className="flex items-center justify-between gap-3 px-3 pt-2">
         <div className="min-w-0">
           <p className="kicker">Room {code}</p>
@@ -519,6 +554,69 @@ function Match({
   )
 }
 
+
+function SeatDot({
+  seat,
+  open,
+  taken,
+  onToggle,
+  onPick,
+  onClose,
+}: {
+  seat: Seat
+  open: boolean
+  taken: (seat: Seat) => boolean
+  onToggle: () => void
+  onPick: (seat: Seat) => void
+  onClose: () => void
+}) {
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null)
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="size-8 shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-bg ring-fg/80"
+        style={{ background: `var(--color-seat-${seat})` }}
+        aria-label={`Your color ${seat}`}
+        aria-expanded={open}
+        onClick={() => {
+          const box = buttonRef.current?.getBoundingClientRect()
+          if (!box) return
+          const top = window.innerHeight - box.bottom < 88 ? box.top - 76 : box.bottom + 6
+          setPlace({ top, left: box.left })
+          onToggle()
+        }}
+      />
+      {open && place ? (
+        <>
+          <button type="button" className="fixed inset-0 z-30 cursor-default" aria-label="Close colors" onClick={onClose} />
+          <span
+            className="fixed z-40 grid w-[6.6rem] grid-cols-3 gap-1.5 rounded-2xl border border-line bg-surface p-2"
+            style={{ top: place.top, left: place.left }}
+          >
+            {SEATS.map((option) => {
+              const used = taken(option)
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  aria-label={option}
+                  aria-pressed={option === seat}
+                  disabled={used}
+                  className={`size-6 justify-self-center rounded-full disabled:opacity-20 ${option === seat ? "ring-2 ring-fg ring-offset-2 ring-offset-surface" : ""}`}
+                  style={{ background: `var(--color-seat-${option})` }}
+                  onClick={() => onPick(option)}
+                />
+              )
+            })}
+          </span>
+        </>
+      ) : null}
+    </>
+  )
+}
 
 function QuietButton({ muted, toggle }: { muted: boolean; toggle: () => void }) {
   return (

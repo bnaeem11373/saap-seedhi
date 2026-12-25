@@ -17,6 +17,7 @@ export interface P2PRoomHandle {
   setMic: (on: boolean) => void
   muted: string[]
   toggleMute: (id: string) => void
+  setSeat: (seat: string) => void
   broadcast: (data: unknown) => void
   send: (data: unknown, peerId?: string) => void
   onMessage: (fn: (from: string, data: unknown, channel: "state" | "reliable") => void) => () => void
@@ -79,6 +80,7 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
       return on ? [...list, id] : list.filter((item) => item !== id)
     })
   }, [])
+  const setSeat = useCallback((seat: string) => meshRef.current?.setSeat(seat), [])
   const onMessage = useCallback((fn: (from: string, data: unknown, channel: "state" | "reliable") => void) => {
     listeners.current.add(fn)
     return () => {
@@ -86,5 +88,5 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
     }
   }, [])
 
-  return { selfId, room, peers, joined, mic, setMic, muted, toggleMute, broadcast, send, onMessage }
+  return { selfId, room, peers, joined, mic, setMic, muted, toggleMute, setSeat, broadcast, send, onMessage }
 }

@@ -1,4 +1,4 @@
-import { SEATS } from "./rules.ts"
+import { SEATS, type Seat } from "./rules.ts"
 import { reducer, type GameState, type Phase, type Player } from "./machine.ts"
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -13,16 +13,25 @@ export function normalizeCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4)
 }
 
-export function playersFromPeers(self: { id: string; name: string }, peers: { id: string; name: string }[]): Player[] {
+export function playersFromPeers(
+  self: { id: string; name: string; seat?: string },
+  peers: { id: string; name: string; seat?: string }[],
+): Player[] {
   const all = [self, ...peers.filter((peer) => peer.id !== self.id)]
   all.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-  return all.slice(0, 6).map((peer, index) => ({
-    id: peer.id,
-    name: peer.name.trim().slice(0, 16) || "Player",
-    kind: "human" as const,
-    seat: SEATS[index],
-    pos: 0,
-  }))
+  const used = new Set<Seat>()
+  return all.slice(0, 6).map((peer) => {
+    const wanted = SEATS.find((seat) => seat === peer.seat && !used.has(seat))
+    const seat = wanted ?? SEATS.find((seat) => !used.has(seat)) ?? "gold"
+    used.add(seat)
+    return {
+      id: peer.id,
+      name: peer.name.trim().slice(0, 16) || "Player",
+      kind: "human" as const,
+      seat,
+      pos: 0,
+    }
+  })
 }
 
 export function isMyTurn(state: GameState, selfId: string): boolean {

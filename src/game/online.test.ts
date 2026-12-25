@@ -18,8 +18,19 @@ describe("online seats", () => {
       ["Ada", "Bo", "Cara", "Dee", "Eli", "Fay"],
     )
     assert.equal(players[0].id, "a")
+    assert.equal(players[0].seat, "gold")
     assert.equal(isMyTurn({ ...initialState(), phase: { type: "turn" }, players, current: 2 }, "c"), true)
     assert.equal(isMyTurn({ ...initialState(), phase: { type: "turn" }, players, current: 2 }, "a"), false)
+  })
+
+  it("keeps a chosen color and hands the next free color to a clash", () => {
+    const players = playersFromPeers({ id: "b", name: "Bo", seat: "coral" }, [
+      { id: "a", name: "Ada", seat: "coral" },
+      { id: "c", name: "Cara" },
+    ])
+    assert.equal(players.find((player) => player.name === "Ada")?.seat, "coral")
+    assert.equal(players.find((player) => player.name === "Bo")?.seat, "gold")
+    assert.equal(players.find((player) => player.name === "Cara")?.seat, "jade")
   })
 
   it("keeps a room code to four letters", () => {

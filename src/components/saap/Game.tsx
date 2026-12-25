@@ -1,16 +1,11 @@
-import { useEffect, useReducer, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { Dices, RotateCcw, Users, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
-import {
-  defaultRoster,
-  initialState,
-  reducer,
-  type Player,
-  type PlayerKind,
-} from "@/game/machine"
+import { defaultRoster, initialState, reducer, type Player, type PlayerKind } from "@/game/machine"
 import { SEATS, type Seat } from "@/game/rules"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
+import { InstallButton } from "./InstallButton"
 import { moverPoint } from "./motion"
 import { OnlineEntry, OnlineMatch } from "./Online.tsx"
 
@@ -23,10 +18,12 @@ type Memory = {
 }
 
 const SEAT_CLASS: Record<Seat, string> = {
-  gold: "bg-primary",
-  jade: "bg-fg",
-  coral: "bg-danger",
-  ivory: "bg-good",
+  gold: "bg-seat-gold",
+  jade: "bg-seat-jade",
+  coral: "bg-seat-coral",
+  ivory: "bg-seat-ivory",
+  violet: "bg-seat-violet",
+  amber: "bg-seat-amber",
 }
 
 function loadMemory(): Memory | null {
@@ -52,8 +49,57 @@ function saveMemory(memory: Memory) {
   }
 }
 
+function readRoom(): { code: string; name: string; host: boolean } | null {
+  try {
+    const raw = localStorage.getItem("saap-room") || sessionStorage.getItem("saap-room")
+    if (!raw) return null
+    const saved = JSON.parse(raw) as { code?: string; name?: string; host?: boolean; at?: number }
+    if (!saved.code || !saved.name) return null
+    if (typeof saved.at === "number" && Date.now() - saved.at > 2 * 60 * 60 * 1000) {
+      localStorage.removeItem("saap-room")
+      sessionStorage.removeItem("saap-room")
+      return null
+    }
+    return { code: saved.code, name: saved.name, host: Boolean(saved.host) }
+  } catch {
+    return null
+  }
+}
+
+function writeRoom(next: { code: string; name: string; host: boolean }) {
+  localStorage.setItem("saap-room", JSON.stringify({ ...next, at: Date.now() }))
+  sessionStorage.removeItem("saap-room")
+}
+
+function clearRoom() {
+  localStorage.removeItem("saap-room")
+  sessionStorage.removeItem("saap-room")
+}
+
 function rollDie() {
   return 1 + Math.floor(Math.random() * 6)
+}
+
+function useScreenHeight() {
+  useLayoutEffect(() => {
+    const apply = () => {
+      const viewport = window.visualViewport
+      const reported = [window.innerHeight, document.documentElement.clientHeight, viewport?.height ?? window.innerHeight]
+      const height = Math.round(Math.min(...reported))
+      const top = Math.round(viewport?.offsetTop ?? 0)
+      document.documentElement.style.setProperty("--app-h", `${height}px`)
+      document.documentElement.style.setProperty("--app-top", `${top}px`)
+    }
+    apply()
+    window.visualViewport?.addEventListener("resize", apply)
+    window.visualViewport?.addEventListener("scroll", apply)
+    window.addEventListener("resize", apply)
+    return () => {
+      window.visualViewport?.removeEventListener("resize", apply)
+      window.visualViewport?.removeEventListener("scroll", apply)
+      window.removeEventListener("resize", apply)
+    }
+  }, [])
 }
 
 export function SaapSeedhi() {
@@ -63,8 +109,10 @@ export function SaapSeedhi() {
   const [shake, setShake] = useState(false)
   const [link, setLink] = useState<{ code: string; name: string; host: boolean } | null>(null)
   const [picking, setPicking] = useState(false)
+  const [booting, setBooting] = useState(true)
   const reduceRef = useRef(false)
   const playedRef = useRef(0)
+  useScreenHeight()
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -74,6 +122,16 @@ export function SaapSeedhi() {
     apply()
     media.addEventListener("change", apply)
     return () => media.removeEventListener("change", apply)
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setBooting(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    const saved = readRoom()
+    if (saved) setLink(saved)
   }, [])
 
   useEffect(() => {
@@ -90,8 +148,7 @@ export function SaapSeedhi() {
     saveMemory({ wins: state.wins, sound, exact: state.exact })
   }, [ready, state.wins, state.exact, sound])
 
-  const animating =
-    state.phase.type === "rolling" || state.phase.type === "walking" || state.phase.type === "riding"
+  const animating = state.phase.type === "rolling" || state.phase.type === "walking" || state.phase.type === "riding"
 
   useEffect(() => {
     if (!animating) return
@@ -155,46 +212,50 @@ export function SaapSeedhi() {
 
   const dieValue = state.phase.type === "rolling" ? state.phase.value : lastDie(state.cues)
   const spinning = state.phase.type === "rolling"
-  const log = state.cues.filter((cue) => cue.text).slice(-3).reverse()
   const mover = moverPoint(state)
   const activeIndex = state.phase.type === "won" ? state.phase.who : state.phase.type === "setup" ? -1 : state.current
 
+  if (booting) return <Splash />
+
   if (link) {
-    return <OnlineMatch code={link.code} name={link.name} host={link.host} onLeave={() => setLink(null)} />
+    return (
+      <OnlineMatch
+        code={link.code}
+        name={link.name}
+        host={link.host}
+        onLeave={() => {
+          clearRoom()
+          setLink(null)
+        }}
+      />
+    )
   }
 
-  return (
-    <main className="min-h-dvh">
-      <header className="mx-auto flex w-full max-w-[1120px] items-center justify-between gap-3 px-2 pt-2 sm:px-5 sm:pt-5">
-        <div>
-          <p className="kicker">From the back of the Ludo board</p>
-          <h1 className="font-sans text-3xl font-bold leading-none tracking-tight text-fg sm:text-4xl">Saap Seedhi</h1>
-        </div>
-        <button
-          type="button"
-          className="grid size-11 place-items-center rounded-full bg-bg text-fg border border-line"
-          aria-pressed={sound}
-          aria-label={sound ? "Mute sound" : "Turn sound on"}
-          onClick={() => {
-            unlockAudio()
-            setSound((on) => !on)
-          }}
-        >
-          {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
-        </button>
-      </header>
-      <div className="stage">
-        <Board players={state.phase.type === "setup" ? [] : state.players} active={activeIndex} mover={mover} shake={shake} />
-        <section className="panel flex flex-col gap-3">
-          {state.phase.type === "setup" && picking ? (
+  if (state.phase.type === "setup") {
+    return (
+      <main className="shell">
+        <header className="mx-auto flex w-full max-w-[32rem] items-center justify-between gap-3 px-3 pt-2">
+          <div>
+            <p className="kicker">From the back of the Ludo board</p>
+            <h1 className="font-sans text-2xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
+          </div>
+          <SoundButton sound={sound} onToggle={() => setSound((on) => !on)} />
+        </header>
+        <div className="settings">
+          {picking ? (
             <OnlineEntry
               onBack={() => setPicking(false)}
               onJoin={(next) => {
                 unlockAudio()
+                try {
+                  writeRoom(next)
+                } catch {
+                  /* private mode */
+                }
                 setLink(next)
               }}
             />
-          ) : state.phase.type === "setup" ? (
+          ) : (
             <Setup
               initialPlayers={state.players}
               exact={state.exact}
@@ -205,108 +266,182 @@ export function SaapSeedhi() {
                 dispatch({ type: "start", players, exact })
               }}
             />
-          ) : (
-            <>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="kicker">
-                    {state.phase.type === "won" ? "Winner" : "Now"}
-                  </p>
-                  <h2 className="truncate font-sans text-2xl font-semibold leading-tight tracking-tight text-fg">
-                    {state.phase.type === "won"
-                      ? state.players[state.phase.who]?.name
-                      : current?.name}
-                  </h2>
-                  <p className="min-h-6 text-sm text-muted" aria-live="polite">
-                    {state.banner}
-                  </p>
-                </div>
-                <Dice value={dieValue} spinning={spinning} />
-              </div>
-              {state.phase.type === "won" ? (
-                <button
-                  type="button"
-                  className="h-12 rounded-full bg-primary text-base font-semibold text-bg"
-                  onClick={() => dispatch({ type: "rematch" })}
-                >
-                  Rematch
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={
-                    canRoll
-                      ? "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-base font-semibold text-bg"
-                      : "inline-flex h-12 items-center justify-center gap-2 rounded-full text-base font-semibold border border-line disabled:opacity-70"
-                  }
-                  disabled={!canRoll}
-                  onClick={() => {
-                    unlockAudio()
-                    dispatch({ type: "roll", value: rollDie() })
-                  }}
-                >
-                  <Dices size={18} />
-                  {canRoll ? "Roll" : animating ? "Moving" : current?.kind === "house" ? "Bot rolling" : "Moving"}
-                </button>
-              )}
-              <ul className="flex flex-col gap-1.5">
-                {state.players.map((player, index) => {
-                  const onTurn = state.phase.type !== "won" && index === state.current
-                  const wins = state.wins[player.name] ?? 0
-                  return (
-                    <li
-                      key={`${player.seat}-${index}`}
-                      className={
-                        onTurn
-                          ? "flex items-center gap-2 rounded-xl bg-primary/10 px-2 py-2 ring-1 ring-primary/60"
-                          : "flex items-center gap-2 rounded-xl px-2 py-2"
-                      }
-                    >
-                      <span className={`size-3 shrink-0 rounded-full ${SEAT_CLASS[player.seat]} ring-1 ring-bg`} />
-                      <span className="min-w-0 flex-1 truncate font-medium">{player.name}</span>
-                      {player.kind === "house" && !/bot/i.test(player.name) ? (
-                        <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-primary">Bot</span>
-                      ) : null}
-                      <span className="shrink-0 text-sm tabular-nums text-muted">
-                        {player.pos === 0 ? "Start" : player.pos}
-                      </span>
-                      {wins > 0 ? (
-                        <span className="shrink-0 text-xs tabular-nums text-primary">{wins}</span>
-                      ) : null}
-                    </li>
-                  )
-                })}
-              </ul>
-              {log.length > 0 ? (
-                <ul className="flex flex-col gap-1 text-sm text-muted">
-                  {log.map((cue) => (
-                    <li key={cue.id}>{cue.text}</li>
-                  ))}
-                </ul>
-              ) : null}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-line"
-                  onClick={() => dispatch({ type: "rematch" })}
-                >
-                  <RotateCcw size={16} />
-                  Reset
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-line"
-                  onClick={() => dispatch({ type: "setup" })}
-                >
-                  <Users size={16} />
-                  Players
-                </button>
-              </div>
-            </>
           )}
+        </div>
+      </main>
+    )
+  }
+
+  const turnSeat = state.phase.type === "won" ? state.players[state.phase.who]?.seat : current?.seat
+  const won = state.phase.type === "won"
+
+  return (
+    <main
+      className="shell"
+      data-turn={turnSeat}
+      data-won={won ? "true" : undefined}
+      style={{ ["--turn" as string]: `var(--color-seat-${turnSeat ?? "gold"})` }}
+    >
+      <header className="flex items-center justify-between gap-2 px-3 pt-1.5">
+        <h1 className="font-sans text-xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="grid size-11 place-items-center rounded-full border border-line bg-bg text-fg"
+            aria-label="Reset"
+            onClick={() => dispatch({ type: "rematch" })}
+          >
+            <RotateCcw size={16} />
+          </button>
+          <button
+            type="button"
+            className="grid size-11 place-items-center rounded-full border border-line bg-bg text-fg"
+            aria-label="Settings"
+            onClick={() => dispatch({ type: "setup" })}
+          >
+            <Users size={16} />
+          </button>
+          <SoundButton sound={sound} onToggle={() => setSound((on) => !on)} />
+        </div>
+      </header>
+      <div className="play">
+        <div className="play-board">
+          <Board players={state.players} active={activeIndex} mover={mover} shake={shake} champion={won} />
+        </div>
+        <section className="dock">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="kicker">{won ? "Winner" : "Now"}</p>
+              <h2
+                className={
+                  won
+                    ? "truncate font-sans text-3xl font-extrabold leading-none tracking-tight"
+                    : "truncate font-sans text-xl font-bold leading-tight"
+                }
+                style={{ color: `var(--color-seat-${turnSeat ?? "gold"})` }}
+              >
+                {state.phase.type === "won" ? state.players[state.phase.who]?.name : current?.name}
+              </h2>
+            </div>
+            <p className="min-w-0 flex-1 truncate text-right text-sm text-muted" aria-live="polite">
+              {state.banner}
+            </p>
+          </div>
+          <ul className="chip-row" data-count={state.players.length}>
+            {state.players.map((player, index) => {
+              const on =
+                (state.phase.type !== "won" && index === state.current) ||
+                (state.phase.type === "won" && index === state.phase.who)
+              return (
+                <li
+                  key={`${player.seat}-${index}`}
+                  data-on={on ? "true" : undefined}
+                  style={{ ["--seat" as string]: `var(--color-seat-${player.seat})` }}
+                  className="min-w-0"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <span className={`size-3.5 shrink-0 rounded-full ${SEAT_CLASS[player.seat]}`} />
+                    <span className="truncate text-sm font-semibold">{player.name}</span>
+                  </span>
+                  <span className="block text-sm font-medium tabular-nums text-fg">
+                    {player.kind === "house" ? "Bot · " : ""}
+                    {player.pos === 0 ? "Start" : player.pos}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="flex items-center gap-2">
+            <Dice value={dieValue} spinning={spinning} />
+            {won ? (
+              <button
+                type="button"
+                className="h-12 flex-1 rounded-full bg-primary text-base font-semibold text-bg"
+                onClick={() => dispatch({ type: "rematch" })}
+              >
+                Rematch
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={
+                  canRoll
+                    ? "inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary text-base font-semibold text-bg"
+                    : "inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-line text-base font-semibold disabled:opacity-70"
+                }
+                disabled={!canRoll}
+                onClick={() => {
+                  unlockAudio()
+                  dispatch({ type: "roll", value: rollDie() })
+                }}
+              >
+                <Dices size={18} />
+                {canRoll ? "Roll" : animating ? "Moving" : current?.kind === "house" ? "Bot rolling" : "Moving"}
+              </button>
+            )}
+          </div>
         </section>
       </div>
     </main>
+  )
+}
+
+function Splash() {
+  return (
+    <main className="shell splash" aria-busy="true" aria-live="polite">
+      <svg className="splash-mark" viewBox="0 0 220 168" aria-hidden="true">
+        <defs>
+          <linearGradient id="snake-body" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0%" stopColor="#c04555" />
+            <stop offset="55%" stopColor="#f07178" />
+            <stop offset="100%" stopColor="#ffd0d4" />
+          </linearGradient>
+          <radialGradient id="tile" cx="50%" cy="40%" r="70%">
+            <stop offset="0%" stopColor="#12324c" />
+            <stop offset="100%" stopColor="#071422" />
+          </radialGradient>
+        </defs>
+        <rect x="16" y="10" width="188" height="148" rx="32" fill="url(#tile)" stroke="#1e4664" strokeWidth="2" />
+        <path
+          d="M40 128c18-6 22-28 8-36-16-8-10-30 8-36 14-5 18-22 8-30"
+          fill="none"
+          stroke="url(#snake-body)"
+          strokeWidth="9"
+          strokeLinecap="round"
+        />
+        <circle cx="62" cy="24" r="8" fill="#f07178" />
+        <circle cx="65" cy="22" r="2.2" fill="#071422" />
+        <path d="M58 18c4-6 10-6 14-1" fill="none" stroke="#ffd0d4" strokeWidth="2" strokeLinecap="round" />
+        <path d="M128 38v96M160 38v96" stroke="#38bdf8" strokeWidth="5" strokeLinecap="round" />
+        <path d="M128 52h32M128 72h32M128 92h32M128 112h32" stroke="#e7f4ff" strokeWidth="3.5" strokeLinecap="round" />
+        <circle cx="96" cy="118" r="13" fill="#f5c451" />
+        <circle cx="96" cy="118" r="8" fill="none" stroke="#071422" strokeWidth="2" />
+      </svg>
+      <div>
+        <p className="kicker">From the back of the Ludo board</p>
+        <h1 className="mt-2 font-sans text-4xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
+      </div>
+      <div className="load-track" role="progressbar" aria-label="Loading" aria-valuemin={0} aria-valuemax={3}>
+        <div className="load-bar" />
+      </div>
+    </main>
+  )
+}
+
+function SoundButton({ sound, onToggle }: { sound: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-bg text-fg"
+      aria-pressed={sound}
+      aria-label={sound ? "Mute sound" : "Turn sound on"}
+      onClick={() => {
+        unlockAudio()
+        onToggle()
+      }}
+    >
+      {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+    </button>
   )
 }
 
@@ -331,38 +466,35 @@ function Setup({
   onStart: (players: Player[], exact: boolean) => void
   onOnline: () => void
 }) {
-  const [count, setCount] = useState(Math.min(4, Math.max(2, initialPlayers.length)))
+  const [count, setCount] = useState(Math.min(6, Math.max(2, initialPlayers.length)))
   const [rows, setRows] = useState<Player[]>(() => {
     const base = defaultRoster()
     return base.map((player, index) => initialPlayers[index] ?? player)
   })
   const [exactFinish, setExactFinish] = useState(exact)
+  const [openColor, setOpenColor] = useState<number | null>(null)
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="flex min-h-0 flex-1 flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault()
-        onStart(
-          rows.slice(0, count).map((player, index) => ({ ...player, seat: SEATS[index] })),
-          exactFinish,
-        )
+        onStart(rows.slice(0, count), exactFinish)
       }}
     >
       <div>
         <p className="kicker">Pass and play</p>
-        <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight">Who’s at the board?</h2>
-        <p className="text-sm text-muted">A bot rolls for itself. Players take their turn on this screen.</p>
+        <h2 className="font-sans text-lg font-semibold leading-tight tracking-tight">Who’s at the board?</h2>
       </div>
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Number of players">
-        {[2, 3, 4].map((n) => (
+      <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Number of players">
+        {[2, 3, 4, 5, 6].map((n) => (
           <button
             key={n}
             type="button"
             className={
               count === n
-                ? "h-11 rounded-full bg-primary font-semibold text-bg"
-                : "h-11 rounded-full border border-line"
+                ? "h-9 rounded-full bg-primary text-sm font-semibold text-bg"
+                : "h-9 rounded-full border border-line text-sm"
             }
             onClick={() => setCount(n)}
           >
@@ -370,15 +502,25 @@ function Setup({
           </button>
         ))}
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="flex min-h-0 flex-col gap-1.5">
         {rows.slice(0, count).map((player, index) => (
-          <div key={SEATS[index]} className="flex items-center gap-2">
-            <span className={`size-3 shrink-0 rounded-full ${SEAT_CLASS[SEATS[index]]} ring-1 ring-bg`} />
+          <div key={index} className="grid grid-cols-[2rem_minmax(0,1fr)_7.6rem_1rem] items-center gap-1.5">
+            <ColorDot
+              seat={player.seat}
+              open={openColor === index}
+              taken={(seat) => rows.slice(0, count).some((other, otherIndex) => otherIndex !== index && other.seat === seat)}
+              onToggle={() => setOpenColor((current) => (current === index ? null : index))}
+              onPick={(seat) => {
+                setRows((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, seat } : row)))
+                setOpenColor(null)
+              }}
+              onClose={() => setOpenColor(null)}
+            />
             <input
               value={player.name}
               maxLength={16}
               aria-label={`Player ${index + 1} name`}
-              className="min-w-0 flex-1 rounded-xl bg-bg px-3 py-2 text-fg ring-1 ring-line outline-none"
+              className="min-w-0 rounded-xl bg-bg px-3 py-1.5 text-sm text-fg ring-1 ring-line outline-none"
               onChange={(event) => {
                 const name = event.target.value
                 setRows((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, name } : row)))
@@ -390,51 +532,108 @@ function Setup({
                 setRows((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, kind } : row)))
               }}
             />
-            {(wins[player.name] ?? 0) > 0 ? (
-              <span className="w-4 text-right text-xs tabular-nums text-primary">{wins[player.name]}</span>
-            ) : null}
+            <span className="text-right text-xs tabular-nums text-primary">{wins[player.name] || ""}</span>
           </div>
         ))}
       </div>
-      <label className="flex items-start gap-3 text-sm">
+      <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
-          className="mt-1 size-4 accent-primary"
+          className="mt-0.5 size-4 accent-primary"
           checked={exactFinish}
           onChange={(event) => setExactFinish(event.target.checked)}
         />
         <span>
           Exact roll to finish
-          <span className="block text-muted">Otherwise any roll that reaches 100 wins.</span>
+          <span className="block text-xs text-muted">A six rolls again. Three sixes loses the turn.</span>
         </span>
       </label>
-      <button type="submit" className="h-12 rounded-full bg-primary text-base font-semibold text-bg">
+      <button type="submit" className="h-11 rounded-full bg-primary text-base font-semibold text-bg">
         Start match
       </button>
-      <button type="button" className="h-11 rounded-full border border-line text-sm font-semibold" onClick={onOnline}>
+      <button type="button" className="h-9 rounded-full border border-line text-sm font-semibold" onClick={onOnline}>
         Play online
       </button>
-      <p className="text-sm text-muted">
-        Cyan ladders climb. Red snakes drop you. Land on the square — passing over doesn’t count. A 1 off the start
-        hits the ladder to 38.
-      </p>
+      <InstallButton />
     </form>
+  )
+}
+
+function ColorDot({
+  seat,
+  open,
+  taken,
+  onToggle,
+  onPick,
+  onClose,
+}: {
+  seat: Seat
+  open: boolean
+  taken: (seat: Seat) => boolean
+  onToggle: () => void
+  onPick: (seat: Seat) => void
+  onClose: () => void
+}) {
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null)
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`size-8 rounded-full ${SEAT_CLASS[seat]} ring-2 ring-offset-2 ring-offset-bg ring-fg/80`}
+        aria-label={`Color ${seat}`}
+        aria-expanded={open}
+        onClick={() => {
+          const box = buttonRef.current?.getBoundingClientRect()
+          if (!box) return
+          const top = window.innerHeight - box.bottom < 88 ? box.top - 76 : box.bottom + 6
+          setPlace({ top, left: box.left })
+          onToggle()
+        }}
+      />
+      {open && place ? (
+        <>
+          <button type="button" className="fixed inset-0 z-30 cursor-default" aria-label="Close colors" onClick={onClose} />
+          <div
+            className="fixed z-40 grid w-[6.6rem] grid-cols-3 gap-1.5 rounded-2xl border border-line bg-surface p-2"
+            style={{ top: place.top, left: place.left }}
+          >
+            {SEATS.map((option) => {
+              const used = taken(option)
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  aria-label={option}
+                  aria-pressed={option === seat}
+                  disabled={used}
+                  className={`size-6 justify-self-center rounded-full ${SEAT_CLASS[option]} ${option === seat ? "ring-2 ring-fg ring-offset-2 ring-offset-surface" : ""} disabled:opacity-20`}
+                  onClick={() => onPick(option)}
+                />
+              )
+            })}
+          </div>
+        </>
+      ) : null}
+    </>
   )
 }
 
 function KindSwitch({ kind, onChange }: { kind: PlayerKind; onChange: (kind: PlayerKind) => void }) {
   return (
-    <div className="flex shrink-0 rounded-full border border-line">
+    <div className="grid w-full grid-cols-2 rounded-full border border-line">
       <button
         type="button"
-        className={kind === "human" ? "h-10 rounded-full bg-primary px-3 text-sm font-semibold text-bg" : "h-10 rounded-full px-3 text-sm"}
+        className={kind === "human" ? "h-8 rounded-full bg-primary text-xs font-semibold text-bg" : "h-8 rounded-full text-xs"}
         onClick={() => onChange("human")}
       >
         Player
       </button>
       <button
         type="button"
-        className={kind === "house" ? "h-10 rounded-full bg-primary px-3 text-sm font-semibold text-bg" : "h-10 rounded-full px-3 text-sm"}
+        className={kind === "house" ? "h-8 rounded-full bg-primary text-xs font-semibold text-bg" : "h-8 rounded-full text-xs"}
         onClick={() => onChange("house")}
       >
         Bot
