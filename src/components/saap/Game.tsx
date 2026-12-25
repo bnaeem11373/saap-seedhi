@@ -22,10 +22,10 @@ type Memory = {
 }
 
 const SEAT_CLASS: Record<Seat, string> = {
-  gold: "bg-gold",
-  jade: "bg-jade",
-  coral: "bg-coral",
-  ivory: "bg-parchment",
+  gold: "bg-primary",
+  jade: "bg-fg",
+  coral: "bg-danger",
+  ivory: "bg-good",
 }
 
 function loadMemory(): Memory | null {
@@ -160,12 +160,12 @@ export function SaapSeedhi() {
     <main className="min-h-dvh">
       <header className="mx-auto flex w-full max-w-[1120px] items-center justify-between gap-3 px-3 pt-3 sm:px-5 sm:pt-5">
         <div>
-          <p className="text-xs font-medium uppercase tracking-widest text-gold">From the back of the Ludo board</p>
-          <h1 className="font-display text-3xl leading-none text-parchment sm:text-4xl">Saap Seedhi</h1>
+          <p className="kicker">From the back of the Ludo board</p>
+          <h1 className="font-sans text-3xl font-bold leading-none tracking-tight text-fg sm:text-4xl">Saap Seedhi</h1>
         </div>
         <button
           type="button"
-          className="grid size-11 place-items-center rounded-full bg-ink text-parchment ring-1 ring-gold/40"
+          className="grid size-11 place-items-center rounded-full bg-bg text-fg border border-line"
           aria-pressed={sound}
           aria-label={sound ? "Mute sound" : "Turn sound on"}
           onClick={() => {
@@ -193,15 +193,15 @@ export function SaapSeedhi() {
             <>
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium uppercase tracking-widest text-gold">
+                  <p className="kicker">
                     {state.phase.type === "won" ? "Winner" : "Now"}
                   </p>
-                  <h2 className="truncate font-display text-2xl leading-tight text-parchment">
+                  <h2 className="truncate font-sans text-2xl font-semibold leading-tight tracking-tight text-fg">
                     {state.phase.type === "won"
                       ? state.players[state.phase.who]?.name
                       : current?.name}
                   </h2>
-                  <p className="min-h-6 text-sm text-parchment/80" aria-live="polite">
+                  <p className="min-h-6 text-sm text-muted" aria-live="polite">
                     {state.banner}
                   </p>
                 </div>
@@ -210,7 +210,7 @@ export function SaapSeedhi() {
               {state.phase.type === "won" ? (
                 <button
                   type="button"
-                  className="h-12 rounded-full bg-gold text-base font-semibold text-ink"
+                  className="h-12 rounded-full bg-primary text-base font-semibold text-bg"
                   onClick={() => dispatch({ type: "rematch" })}
                 >
                   Rematch
@@ -220,8 +220,8 @@ export function SaapSeedhi() {
                   type="button"
                   className={
                     canRoll
-                      ? "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-gold text-base font-semibold text-ink"
-                      : "inline-flex h-12 items-center justify-center gap-2 rounded-full text-base font-semibold ring-1 ring-gold/40 disabled:opacity-70"
+                      ? "inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-base font-semibold text-bg"
+                      : "inline-flex h-12 items-center justify-center gap-2 rounded-full text-base font-semibold border border-line disabled:opacity-70"
                   }
                   disabled={!canRoll}
                   onClick={() => {
@@ -242,25 +242,25 @@ export function SaapSeedhi() {
                       key={`${player.seat}-${index}`}
                       className={
                         onTurn
-                          ? "flex items-center gap-2 rounded-xl bg-parchment/10 px-2 py-2 ring-1 ring-gold/50"
+                          ? "flex items-center gap-2 rounded-xl bg-primary/10 px-2 py-2 ring-1 ring-primary/60"
                           : "flex items-center gap-2 rounded-xl px-2 py-2"
                       }
                     >
-                      <span className={`size-3 shrink-0 rounded-full ${SEAT_CLASS[player.seat]} ring-1 ring-ink`} />
+                      <span className={`size-3 shrink-0 rounded-full ${SEAT_CLASS[player.seat]} ring-1 ring-bg`} />
                       <span className="min-w-0 flex-1 truncate font-medium">{player.name}</span>
-                      {player.kind === "house" ? <Bot size={14} className="shrink-0 text-gold" aria-label="Rolls itself" /> : null}
-                      <span className="shrink-0 text-sm tabular-nums text-parchment/75">
+                      {player.kind === "house" ? <Bot size={14} className="shrink-0 text-primary" aria-label="Rolls itself" /> : null}
+                      <span className="shrink-0 text-sm tabular-nums text-muted">
                         {player.pos === 0 ? "Start" : player.pos}
                       </span>
                       {wins > 0 ? (
-                        <span className="shrink-0 text-xs tabular-nums text-gold">{wins}</span>
+                        <span className="shrink-0 text-xs tabular-nums text-primary">{wins}</span>
                       ) : null}
                     </li>
                   )
                 })}
               </ul>
               {log.length > 0 ? (
-                <ul className="flex flex-col gap-1 text-sm text-parchment/70">
+                <ul className="flex flex-col gap-1 text-sm text-muted">
                   {log.map((cue) => (
                     <li key={cue.id}>{cue.text}</li>
                   ))}
@@ -269,7 +269,7 @@ export function SaapSeedhi() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full ring-1 ring-gold/40"
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-line"
                   onClick={() => dispatch({ type: "rematch" })}
                 >
                   <RotateCcw size={16} />
@@ -277,7 +277,7 @@ export function SaapSeedhi() {
                 </button>
                 <button
                   type="button"
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full ring-1 ring-gold/40"
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full border border-line"
                   onClick={() => dispatch({ type: "setup" })}
                 >
                   <Users size={16} />
@@ -330,9 +330,9 @@ function Setup({
       }}
     >
       <div>
-        <p className="text-xs font-medium uppercase tracking-widest text-gold">Pass and play</p>
-        <h2 className="font-display text-2xl leading-tight">Who’s at the board?</h2>
-        <p className="text-sm text-parchment/75">House rolls for itself. Everyone else takes a turn on this screen.</p>
+        <p className="kicker">Pass and play</p>
+        <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight">Who’s at the board?</h2>
+        <p className="text-sm text-muted">House rolls for itself. Everyone else takes a turn on this screen.</p>
       </div>
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Number of players">
         {[2, 3, 4].map((n) => (
@@ -341,8 +341,8 @@ function Setup({
             type="button"
             className={
               count === n
-                ? "h-11 rounded-full bg-gold font-semibold text-ink"
-                : "h-11 rounded-full ring-1 ring-gold/40"
+                ? "h-11 rounded-full bg-primary font-semibold text-bg"
+                : "h-11 rounded-full border border-line"
             }
             onClick={() => setCount(n)}
           >
@@ -353,12 +353,12 @@ function Setup({
       <div className="flex flex-col gap-2">
         {rows.slice(0, count).map((player, index) => (
           <div key={SEATS[index]} className="flex items-center gap-2">
-            <span className={`size-3 shrink-0 rounded-full ${SEAT_CLASS[SEATS[index]]} ring-1 ring-ink`} />
+            <span className={`size-3 shrink-0 rounded-full ${SEAT_CLASS[SEATS[index]]} ring-1 ring-bg`} />
             <input
               value={player.name}
               maxLength={16}
               aria-label={`Player ${index + 1} name`}
-              className="min-w-0 flex-1 rounded-xl bg-ink px-3 py-2 text-parchment ring-1 ring-gold/30 outline-none"
+              className="min-w-0 flex-1 rounded-xl bg-bg px-3 py-2 text-fg ring-1 ring-line outline-none"
               onChange={(event) => {
                 const name = event.target.value
                 setRows((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, name } : row)))
@@ -371,7 +371,7 @@ function Setup({
               }}
             />
             {(wins[player.name] ?? 0) > 0 ? (
-              <span className="w-4 text-right text-xs tabular-nums text-gold">{wins[player.name]}</span>
+              <span className="w-4 text-right text-xs tabular-nums text-primary">{wins[player.name]}</span>
             ) : null}
           </div>
         ))}
@@ -379,20 +379,20 @@ function Setup({
       <label className="flex items-start gap-3 text-sm">
         <input
           type="checkbox"
-          className="mt-1 size-4 accent-gold"
+          className="mt-1 size-4 accent-primary"
           checked={exactFinish}
           onChange={(event) => setExactFinish(event.target.checked)}
         />
         <span>
           Exact roll to finish
-          <span className="block text-parchment/70">Otherwise any roll that reaches 100 wins.</span>
+          <span className="block text-muted">Otherwise any roll that reaches 100 wins.</span>
         </span>
       </label>
-      <button type="submit" className="h-12 rounded-full bg-gold text-base font-semibold text-ink">
+      <button type="submit" className="h-12 rounded-full bg-primary text-base font-semibold text-bg">
         Start match
       </button>
-      <p className="text-sm text-parchment/70">
-        Jade ladders climb. Coral snakes drop you. Land on the square — passing over doesn’t count. A 1 off the start
+      <p className="text-sm text-muted">
+        Cyan ladders climb. Red snakes drop you. Land on the square — passing over doesn’t count. A 1 off the start
         hits the ladder to 38.
       </p>
     </form>
@@ -401,17 +401,17 @@ function Setup({
 
 function KindSwitch({ kind, onChange }: { kind: PlayerKind; onChange: (kind: PlayerKind) => void }) {
   return (
-    <div className="flex shrink-0 rounded-full ring-1 ring-gold/40">
+    <div className="flex shrink-0 rounded-full border border-line">
       <button
         type="button"
-        className={kind === "human" ? "h-10 rounded-full bg-gold px-3 text-sm font-semibold text-ink" : "h-10 rounded-full px-3 text-sm"}
+        className={kind === "human" ? "h-10 rounded-full bg-primary px-3 text-sm font-semibold text-bg" : "h-10 rounded-full px-3 text-sm"}
         onClick={() => onChange("human")}
       >
         You
       </button>
       <button
         type="button"
-        className={kind === "house" ? "h-10 rounded-full bg-gold px-3 text-sm font-semibold text-ink" : "h-10 rounded-full px-3 text-sm"}
+        className={kind === "house" ? "h-10 rounded-full bg-primary px-3 text-sm font-semibold text-bg" : "h-10 rounded-full px-3 text-sm"}
         onClick={() => onChange("house")}
       >
         House
