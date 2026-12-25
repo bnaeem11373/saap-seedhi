@@ -184,7 +184,7 @@ export class PeerMesh {
       try {
         peer.reconnect()
       } catch {
-        this.open()
+        if (this.links.size === 0) this.open()
       }
       return
     }
@@ -220,6 +220,8 @@ export class PeerMesh {
         this.scheduleDial()
         return
       }
+      // A second phone failing to connect must not kick the people already in the room.
+      if (peer.open && kind !== "unavailable-id") return
       const retry =
         kind === "unavailable-id" ||
         kind === "network" ||
@@ -426,7 +428,6 @@ export class PeerMesh {
 
   private publishHello() {
     this.publish({ t: "hello", id: this.opts.selfId, name: this.opts.name, n: this.nonce() })
-    if (this.opts.host && this.far.size > 0) this.emitPeers()
   }
 
   private onWire(msg: Envelope) {
@@ -456,9 +457,10 @@ export class PeerMesh {
   }
 
   private publish(env: Envelope) {
-    const motion =
-      env.t === "game" && !!env.data && typeof env.data === "object" && (env.data as { t?: string }).t === "motion"
-    this.wire?.send(JSON.stringify(env), !motion)
+    // Piece motion stays on the direct link. The shared relay only carries
+    // joins, rolls, and settled boards, so a third phone is not drowned out.
+    if (env.t === "game" && !!env.data && typeof env.data === "object" && (env.data as { t?: string }).t === "motion") return
+    this.wire?.send(JSON.stringify(env), true)
   }
 
   private nonce() {

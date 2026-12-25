@@ -259,6 +259,7 @@ function Match({
     return () => window.clearTimeout(timer)
   }, [host, state.phase, state.current, current?.kind])
 
+
   const seenLive = useRef(new Set<string>())
   useEffect(() => {
     for (const peer of net.peers) {
@@ -286,6 +287,22 @@ function Match({
   const mine = isMyTurn(state, net.selfId)
   const connected = net.peers.filter((peer) => peer.connectionState === "connected")
   const roster = playersFromPeers({ id: net.selfId, name }, net.peers.map((peer) => ({ id: peer.id, name: peer.name })))
+
+  useEffect(() => {
+    if (!host || state.phase.type !== "turn") return
+    if (state.players.some((player) => player.pos !== 0)) return
+    const ids = new Set(state.players.map((player) => player.id))
+    const arrived = roster.filter((player) => player.id && !ids.has(player.id))
+    if (arrived.length === 0 || state.players.length + arrived.length > 6) return
+    const players = roster.slice(0, 6).map((player) => {
+      const existing = state.players.find((seat) => seat.id === player.id)
+      return existing ? { ...existing, name: player.name, seat: player.seat } : { ...player, kind: "human" as const, pos: 0 }
+    })
+    dispatch({
+      type: "sync",
+      state: { ...state, players, current: 0, phase: { type: "turn" }, banner: `${players[0]?.name ?? "Player"} to play` },
+    })
+  }, [host, roster, state])
   const dieValue = state.phase.type === "rolling" ? state.phase.value : lastDie(state)
 
   const start = () => {
@@ -359,15 +376,13 @@ function Match({
               disabled={connected.length < 1}
               onClick={start}
             >
-              {connected.length < 1 ? "Waiting for a friend" : "Start match"}
+              {connected.length < 1 ? "Waiting for players" : `Start match · ${roster.length}`}
             </button>
           ) : (
             <p className="text-sm text-muted">Waiting for the host to start.</p>
           )}
           <p className="text-sm text-muted">
-            {net.peers.some((peer) => peer.connectionState === "failed")
-              ? "A direct link failed. Try the same Wi-Fi, or host again."
-              : "Read the code to the other phone."}
+            {roster.length} of 6 in this room. Others can still join with the code.
           </p>
           <button type="button" className="h-10 rounded-full border border-line text-sm" onClick={onLeave}>
             Leave room
