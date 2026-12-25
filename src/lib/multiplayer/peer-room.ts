@@ -1,0 +1,525 @@
+import type { DataConnection, MediaConnection, Peer } from "peerjs"
+import type { PeerInfo } from "./p2p"
+import type { RoomWire } from "./room-wire"
+
+type PeerCtor = typeof import("peerjs").Peer
+
+const BROKERS = ["1.peerjs.com", "0.peerjs.com"]
+const GRACE_MS = 120_000
+
+type Envelope =
+  | { t: "hello"; id: string; name: string; n?: string }
+  | { t: "roster"; peers: { id: string; name: string; connectionState: PeerInfo["connectionState"] }[]; n?: string }
+  | { t: "game"; from: string; data: unknown; n?: string }
+  | { t: "bye"; id?: string; n?: string }
+
+export interface PeerMeshOptions {
+  code: string
+  name: string
+  host: boolean
+  selfId: string
+  onPeersChanged?: (peers: PeerInfo[]) => void
+  onMessage?: (from: string, data: unknown) => void
+  onJoined?: () => void
+  onMic?: (on: boolean) => void
+  onTrouble?: (message: string | null) => void
+}
+
+function peerOptions(host: string) {
+  return {
+    host,
+    port: 443,
+    path: "/",
+    secure: true,
+    debug: 0 as const,
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun.cloudflare.com:3478" },
+      ],
+    },
+  }
+}
+
+export function hostPeerId(code: string) {
+  return `ss${code.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8)}`
+}
+
+export class PeerMesh {
+  private peer: Peer | null = null
+  private readonly links = new Map<string, { conn: DataConnection; name: string; state: PeerInfo["connectionState"] }>()
+  private readonly calls = new Map<string, MediaConnection>()
+  private readonly grace = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly speakers = new Map<string, HTMLAudioElement>()
+  private stream: MediaStream | null = null
+  private mic = false
+  private closed = false
+  private broker = 0
+  private attempt = 0
+  private dialing = false
+  private dialTimer: ReturnType<typeof setTimeout> | null = null
+  private sawRoster = false
+  private PeerCtor: PeerCtor | null = null
+  private wire: RoomWire | null = null
+  private helloTimer: ReturnType<typeof setInterval> | null = null
+  private readonly far = new Map<string, string>()
+  private readonly wireSeen = new Set<string>()
+
+  constructor(private readonly opts: PeerMeshOptions) {}
+
+  async join() {
+    const mod = await import("peerjs")
+    if (this.closed) return
+    this.PeerCtor = mod.Peer
+    this.open()
+    const { RoomWire } = await import("./room-wire")
+    if (this.closed) return
+    const wire = new RoomWire(`saap${this.opts.code.toLowerCase().replace(/[^a-z0-9]/g, "")}`, (text) => {
+      try {
+        this.onWire(JSON.parse(text) as Envelope)
+      } catch {
+        /* ignore a bad packet */
+      }
+    })
+    this.wire = wire
+    void wire.open().then(() => {
+      if (!this.closed) this.publishHello()
+    })
+    this.helloTimer = setInterval(() => {
+      if (!this.closed) this.publishHello()
+    }, 2500)
+    document.addEventListener("visibilitychange", this.onVisible)
+    window.addEventListener("pageshow", this.onVisible)
+  }
+
+  leave() {
+    this.closed = true
+    document.removeEventListener("visibilitychange", this.onVisible)
+    window.removeEventListener("pageshow", this.onVisible)
+    for (const timer of this.grace.values()) clearTimeout(timer)
+    this.grace.clear()
+    if (this.dialTimer) clearTimeout(this.dialTimer)
+    this.dialTimer = null
+    if (this.helloTimer) clearInterval(this.helloTimer)
+    this.helloTimer = null
+    this.publish({ t: "bye", id: this.opts.selfId, n: this.nonce() })
+    this.wire?.close()
+    this.wire = null
+    for (const link of this.links.values()) {
+      try {
+        link.conn.send({ t: "bye", id: this.opts.selfId } satisfies Envelope)
+      } catch {
+        /* already gone */
+      }
+    }
+    this.stopMic()
+    this.peer?.destroy()
+    this.peer = null
+  }
+
+  broadcast(data: unknown) {
+    this.fanout(data)
+  }
+
+  send(data: unknown, peerId?: string) {
+    const wire = { t: "game" as const, from: this.opts.selfId, data, n: this.nonce() }
+    this.publish(wire)
+    if (!this.opts.host) {
+      for (const link of this.links.values()) {
+        if (link.conn.open) link.conn.send(wire)
+      }
+      return
+    }
+    const targets = peerId ? [this.links.get(peerId)] : [...this.links.values()]
+    for (const link of targets) {
+      if (link?.conn.open) link.conn.send(wire)
+    }
+  }
+
+  async setMic(on: boolean) {
+    this.mic = on
+    this.opts.onMic?.(on)
+    if (!on) {
+      this.stream?.getTracks().forEach((track) => track.stop())
+      this.stream = null
+      return
+    }
+    if (!navigator.mediaDevices?.getUserMedia) return
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      })
+      if (this.closed || !this.mic) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
+      this.stream?.getTracks().forEach((track) => track.stop())
+      this.stream = stream
+      this.callEveryone()
+    } catch {
+      this.mic = false
+      this.opts.onMic?.(false)
+    }
+  }
+
+  private onVisible = () => {
+    if (this.closed || document.visibilityState === "hidden") return
+    const peer = this.peer
+    if (!peer || peer.destroyed) {
+      this.open()
+      return
+    }
+    if (peer.disconnected) {
+      try {
+        peer.reconnect()
+      } catch {
+        this.open()
+      }
+      return
+    }
+    if (!this.opts.host && ![...this.links.values()].some((link) => link.conn.open)) this.dialHost()
+    if (this.mic) this.callEveryone()
+    this.publishHello()
+  }
+
+  private open() {
+    const Ctor = this.PeerCtor
+    if (!Ctor || this.closed) return
+    this.peer?.destroy()
+    const id = this.opts.host ? hostPeerId(this.opts.code) : this.opts.selfId
+    const peer = new Ctor(id, peerOptions(BROKERS[this.broker] ?? BROKERS[0]!))
+    this.peer = peer
+    peer.on("open", () => {
+      if (this.closed || this.peer !== peer) return
+      this.attempt = 0
+      this.opts.onTrouble?.(null)
+      this.opts.onJoined?.()
+      if (!this.opts.host) this.dialHost()
+      this.emitPeers()
+    })
+    peer.on("connection", (conn) => this.take(conn, true))
+    peer.on("call", (call) => this.takeCall(call))
+    peer.on("disconnected", () => {
+      if (!this.closed) this.onVisible()
+    })
+    peer.on("error", (err) => {
+      if (this.closed || this.peer !== peer) return
+      const kind = err.type
+      if (kind === "peer-unavailable") {
+        this.scheduleDial()
+        return
+      }
+      const retry =
+        kind === "unavailable-id" ||
+        kind === "network" ||
+        kind === "server-error" ||
+        kind === "socket-error" ||
+        kind === "socket-closed" ||
+        kind === "disconnected" ||
+        kind === "ssl-unavailable"
+      const limit = kind === "unavailable-id" ? 24 : 6
+      if (retry && this.attempt < limit) {
+        this.attempt += 1
+        if (kind !== "unavailable-id") this.broker = (this.broker + 1) % BROKERS.length
+        window.setTimeout(() => {
+          if (!this.closed && this.peer === peer) this.open()
+        }, kind === "unavailable-id" ? 2500 : 800)
+        return
+      }
+      if (!peer.open) this.opts.onTrouble?.("Still linking the phones. Leave the room and try the code again.")
+    })
+  }
+
+  private scheduleDial() {
+    if (this.opts.host || this.closed || this.dialTimer != null) return
+    this.dialTimer = setTimeout(() => {
+      this.dialTimer = null
+      if (!this.closed) this.dialHost()
+    }, 1500)
+  }
+
+  private dialHost() {
+    const peer = this.peer
+    if (!peer || this.opts.host || this.dialing || !peer.open) return
+    if ([...this.links.values()].some((link) => link.conn.open)) return
+    this.dialing = true
+    const conn = peer.connect(hostPeerId(this.opts.code), {
+      reliable: true,
+      serialization: "json",
+      metadata: { id: this.opts.selfId, name: this.opts.name },
+    })
+    conn.on("open", () => {
+      this.dialing = false
+    })
+    this.take(conn, false)
+    if (this.mic && this.stream) {
+      const call = peer.call(hostPeerId(this.opts.code), this.stream, { metadata: { id: this.opts.selfId } })
+      if (call) this.takeCall(call)
+    }
+  }
+
+  private take(conn: DataConnection, incoming: boolean) {
+    const meta = (conn.metadata ?? {}) as { id?: string; name?: string }
+    let gameId = incoming ? meta.id || conn.peer : conn.peer
+    let name = incoming ? meta.name || "Player" : "Host"
+    const save = (state: PeerInfo["connectionState"]) => {
+      this.links.set(gameId, { conn, name, state })
+    }
+    conn.on("open", () => {
+      for (const [id, link] of this.links) {
+        if (link.conn === conn && id !== gameId) this.links.delete(id)
+      }
+      save("connected")
+      const pending = this.grace.get(gameId)
+      if (pending) clearTimeout(pending)
+      this.grace.delete(gameId)
+      conn.send({ t: "hello", id: this.opts.selfId, name: this.opts.name, n: this.nonce() } satisfies Envelope)
+      if (this.mic && this.stream) this.callEveryone()
+      this.emitPeers()
+    })
+    conn.on("data", (raw) => {
+      const msg = raw as Envelope
+      if (msg && typeof msg === "object" && msg.t === "hello" && !incoming) {
+        this.links.delete(gameId)
+        gameId = msg.id
+        name = msg.name || name
+        save("connected")
+        this.noteFar(gameId, name)
+        return
+      }
+      this.onData(gameId, raw)
+    })
+    conn.on("close", () => {
+      const current = this.links.get(gameId)
+      if (current && current.conn !== conn) return
+      if (!incoming) this.dialing = false
+      this.markAway(gameId)
+      if (!incoming) this.scheduleDial()
+    })
+    conn.on("error", () => {
+      const current = this.links.get(gameId)
+      if (current && current.conn !== conn) return
+      if (!incoming) this.dialing = false
+      this.markAway(gameId)
+      if (!incoming) this.scheduleDial()
+    })
+  }
+
+  private onData(id: string, raw: unknown) {
+    const msg = raw as Envelope
+    if (!msg || typeof msg !== "object" || !("t" in msg)) return
+    if (msg.n && !this.fresh(msg.n)) return
+    if (msg.t === "hello") {
+      if (msg.id === this.opts.selfId) return
+      this.noteFar(msg.id, msg.name)
+      return
+    }
+    if (msg.t === "roster" && !this.opts.host) {
+      this.sawRoster = true
+      this.opts.onPeersChanged?.(
+        msg.peers
+          .filter((peer) => peer.id !== this.opts.selfId)
+          .map((peer) => ({ id: peer.id, name: peer.name, connectionState: peer.connectionState, candidateType: null, rttMs: null })),
+      )
+      return
+    }
+    if (msg.t === "bye") {
+      this.far.delete(msg.id || id)
+      this.drop(msg.id || id)
+      return
+    }
+    if (msg.t === "game") {
+      this.opts.onMessage?.(msg.from || id, msg.data)
+      if (this.opts.host) this.fanout(msg.data, id)
+    }
+  }
+
+  private fanout(data: unknown, except?: string) {
+    const wire = { t: "game" as const, from: this.opts.selfId, data, n: this.nonce() }
+    this.publish(wire)
+    for (const [id, link] of this.links) {
+      if (id === except || !link.conn.open) continue
+      link.conn.send(wire)
+    }
+  }
+
+  private markAway(id: string) {
+    if (this.far.has(id)) {
+      const link = this.links.get(id)
+      if (link) link.state = "connected"
+      const pending = this.grace.get(id)
+      if (pending) clearTimeout(pending)
+      this.grace.delete(id)
+      this.emitPeers()
+      return
+    }
+    const link = this.links.get(id)
+    if (!link || this.grace.has(id)) return
+    link.state = "disconnected"
+    this.emitPeers()
+    this.grace.set(
+      id,
+      setTimeout(() => this.drop(id), GRACE_MS),
+    )
+  }
+
+  private drop(id: string) {
+    this.far.delete(id)
+    const timer = this.grace.get(id)
+    if (timer) clearTimeout(timer)
+    this.grace.delete(id)
+    this.links.delete(id)
+    this.calls.get(id)?.close()
+    this.calls.delete(id)
+    this.speakers.get(id)?.remove()
+    this.speakers.delete(id)
+    this.emitPeers()
+  }
+
+  private emitPeers() {
+    const peers = this.listedPeers()
+    if (this.opts.host) {
+      const roster = [
+        { id: this.opts.selfId, name: this.opts.name, connectionState: "connected" as const },
+        ...peers.map((peer) => ({ id: peer.id, name: peer.name, connectionState: peer.connectionState })),
+      ]
+      const wire = { t: "roster" as const, peers: roster, n: this.nonce() }
+      this.publish(wire)
+      for (const link of this.links.values()) {
+        if (link.conn.open) link.conn.send(wire)
+      }
+      this.opts.onPeersChanged?.(peers)
+      return
+    }
+    if (this.sawRoster) return
+    this.opts.onPeersChanged?.(peers)
+  }
+
+  private listedPeers() {
+    const map = new Map<string, PeerInfo>()
+    for (const [id, name] of this.far) {
+      map.set(id, { id, name, connectionState: "connected", candidateType: null, rttMs: null })
+    }
+    for (const [id, link] of this.links) {
+      const viaRelay = this.far.has(id)
+      map.set(id, {
+        id,
+        name: link.name || this.far.get(id) || "Player",
+        connectionState: link.state === "connected" || viaRelay ? "connected" : link.state,
+        candidateType: null,
+        rttMs: null,
+      })
+    }
+    return [...map.values()]
+  }
+
+  private publishHello() {
+    this.publish({ t: "hello", id: this.opts.selfId, name: this.opts.name, n: this.nonce() })
+    if (this.opts.host && this.far.size > 0) this.emitPeers()
+  }
+
+  private onWire(msg: Envelope) {
+    if (!msg || typeof msg !== "object" || !("t" in msg)) return
+    if (msg.t === "hello") {
+      if (msg.n && !this.fresh(msg.n)) return
+      if (msg.id === this.opts.selfId) return
+      this.noteFar(msg.id, msg.name)
+      return
+    }
+    const from = msg.t === "game" ? msg.from : msg.t === "bye" ? msg.id || "relay" : "relay"
+    this.onData(from, msg)
+  }
+
+  private noteFar(id: string, name: string) {
+    if (!id || id === this.opts.selfId) return
+    const same = this.far.get(id) === name
+    this.far.set(id, name)
+    const link = this.links.get(id)
+    if (link && link.state !== "connected") {
+      link.state = "connected"
+      const pending = this.grace.get(id)
+      if (pending) clearTimeout(pending)
+      this.grace.delete(id)
+    }
+    if (!same) this.emitPeers()
+  }
+
+  private publish(env: Envelope) {
+    const motion =
+      env.t === "game" && !!env.data && typeof env.data === "object" && (env.data as { t?: string }).t === "motion"
+    this.wire?.send(JSON.stringify(env), !motion)
+  }
+
+  private nonce() {
+    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  }
+
+  private fresh(id: string) {
+    if (this.wireSeen.has(id)) return false
+    this.wireSeen.add(id)
+    if (this.wireSeen.size > 500) {
+      const first = this.wireSeen.values().next().value
+      if (first) this.wireSeen.delete(first)
+    }
+    return true
+  }
+
+  private callEveryone() {
+    const peer = this.peer
+    const stream = this.stream
+    if (!peer || !stream || !this.mic) return
+    const ids = new Set<string>()
+    if (!this.opts.host) ids.add(hostPeerId(this.opts.code))
+    for (const id of this.far.keys()) ids.add(id)
+    for (const link of this.links.values()) ids.add(link.conn.peer)
+    ids.delete(this.opts.selfId)
+    for (const remote of ids) {
+      const prev = this.calls.get(remote)
+      const sender = prev?.peerConnection?.getSenders().find((item) => item.track?.kind === "audio")
+      const track = stream.getAudioTracks()[0]
+      if (sender && track) {
+        if (sender.track?.readyState !== "live") void sender.replaceTrack(track)
+        continue
+      }
+      const call = peer.call(remote, stream, { metadata: { id: this.opts.selfId } })
+      if (call) this.takeCall(call)
+    }
+  }
+
+  private takeCall(call: MediaConnection) {
+    const id = call.peer
+    const prev = this.calls.get(id)
+    if (prev && prev !== call) prev.close()
+    this.calls.set(id, call)
+    if (this.mic && this.stream) call.answer(this.stream)
+    else call.answer()
+    call.on("stream", (remote) => this.play(id, remote))
+    call.on("close", () => {
+      if (this.calls.get(id) === call) this.calls.delete(id)
+    })
+  }
+
+  private play(id: string, remote: MediaStream) {
+    let audio = this.speakers.get(id)
+    if (!audio) {
+      audio = document.createElement("audio")
+      audio.autoplay = true
+      audio.setAttribute("playsinline", "")
+      document.body.appendChild(audio)
+      this.speakers.set(id, audio)
+    }
+    audio.srcObject = remote
+    void audio.play().catch(() => {})
+  }
+
+  private stopMic() {
+    this.stream?.getTracks().forEach((track) => track.stop())
+    this.stream = null
+    for (const call of this.calls.values()) call.close()
+    this.calls.clear()
+    for (const audio of this.speakers.values()) audio.remove()
+    this.speakers.clear()
+  }
+}
