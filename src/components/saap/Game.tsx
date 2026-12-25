@@ -7,7 +7,8 @@ import { SEATS, type Seat } from "@/game/rules"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { InstallButton } from "./InstallButton"
-import { LeaveButton } from "./Leave"
+import { LeaveButton, SureButton } from "./Leave"
+import { rememberedName, rememberName } from "./name"
 import { moverPoint } from "./motion"
 import { OnlineEntry, OnlineMatch } from "./Online.tsx"
 
@@ -17,6 +18,7 @@ type Memory = {
   wins: Record<string, number>
   sound: boolean
   exact: boolean
+  name: string
 }
 
 const SEAT_CLASS: Record<Seat, string> = {
@@ -37,15 +39,17 @@ function loadMemory(): Memory | null {
       wins: parsed.wins && typeof parsed.wins === "object" ? parsed.wins : {},
       sound: parsed.sound !== false,
       exact: parsed.exact !== false,
+      name: typeof parsed.name === "string" ? parsed.name.trim().slice(0, 16) : "",
     }
   } catch {
     return null
   }
 }
 
-function saveMemory(memory: Memory) {
+function saveMemory(memory: Omit<Memory, "name">) {
   try {
-    localStorage.setItem(MEMORY_KEY, JSON.stringify(memory))
+    const name = rememberedName()
+    localStorage.setItem(MEMORY_KEY, JSON.stringify({ ...memory, ...(name ? { name } : {}) }))
   } catch {
     /* ignore quota */
   }
@@ -136,7 +140,7 @@ export function SaapSeedhi() {
   useEffect(() => {
     const memory = loadMemory()
     if (memory) {
-      dispatch({ type: "hydrate", exact: memory.exact, wins: memory.wins })
+      dispatch({ type: "hydrate", exact: memory.exact, wins: memory.wins, name: memory.name })
       setSound(memory.sound)
     }
     setReady(true)
@@ -262,6 +266,7 @@ export function SaapSeedhi() {
               onOnline={() => setPicking(true)}
               onStart={(players, exact) => {
                 unlockAudio()
+                rememberName(players[0]?.name ?? "")
                 const first = fairInt(players.length)
                 starterRef.current = first
                 dispatch({ type: "start", players, exact, first })
@@ -286,18 +291,17 @@ export function SaapSeedhi() {
       <header className="flex items-center justify-between gap-2 px-3 pt-1.5">
         <h1 className="font-sans text-xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <SureButton
             className="grid size-11 place-items-center rounded-full border border-line bg-bg text-fg"
-            aria-label="Reset"
-            onClick={() => {
+            ariaLabel="Restart"
+            onYes={() => {
               const first = (starterRef.current + 1) % Math.max(1, state.players.length)
               starterRef.current = first
               dispatch({ type: "rematch", first })
             }}
           >
             <RotateCcw size={16} />
-          </button>
+          </SureButton>
           <LeaveButton onLeave={() => dispatch({ type: "setup" })} />
           <SoundButton sound={sound} onToggle={() => setSound((on) => !on)} />
         </div>
@@ -525,6 +529,7 @@ function Setup({
               className="min-w-0 rounded-xl bg-bg px-3 py-1.5 text-sm text-fg ring-1 ring-line outline-none"
               onChange={(event) => {
                 const name = event.target.value
+                if (index === 0) rememberName(name)
                 setRows((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, name } : row)))
               }}
             />

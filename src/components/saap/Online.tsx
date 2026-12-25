@@ -18,6 +18,7 @@ import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { LeaveButton } from "./Leave"
+import { rememberedName, rememberName } from "./name"
 import { moverPoint } from "./motion"
 
 export function OnlineEntry({
@@ -27,7 +28,7 @@ export function OnlineEntry({
   onBack: () => void
   onJoin: (room: { code: string; name: string; host: boolean }) => void
 }) {
-  const [name, setName] = useState("")
+  const [name, setName] = useState(rememberedName)
   const [code, setCode] = useState("")
   const readyName = name.trim().slice(0, 16)
   const readyCode = normalizeCode(code)
@@ -53,7 +54,10 @@ export function OnlineEntry({
         placeholder="Your name"
         aria-label="Your name"
         className="rounded-xl bg-bg px-3 py-2 text-fg ring-1 ring-line outline-none"
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          setName(event.target.value)
+          rememberName(event.target.value)
+        }}
       />
       <button
         type="button"

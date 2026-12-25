@@ -34,7 +34,7 @@ export type GameState = {
 }
 
 export type Action =
-  | { type: "hydrate"; exact: boolean; wins: Record<string, number> }
+  | { type: "hydrate"; exact: boolean; wins: Record<string, number>; name?: string }
   | { type: "start"; players: Player[]; exact: boolean; first?: number }
   | { type: "roll"; value: number }
   | { type: "tick"; dt: number; fast: boolean; coast?: boolean }
@@ -287,7 +287,11 @@ export function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case "hydrate": {
       if (state.phase.type !== "setup") return state
-      return { ...state, exact: action.exact, wins: action.wins }
+      const name = action.name?.trim().slice(0, 16)
+      const players = name
+        ? state.players.map((player, index) => (index === 0 ? { ...player, name } : player))
+        : state.players
+      return { ...state, exact: action.exact, wins: action.wins, players }
     }
     case "start": {
       const players = uniqueNames(action.players).slice(0, 6)
