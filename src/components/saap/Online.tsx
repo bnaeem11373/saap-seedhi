@@ -147,6 +147,7 @@ function Match({
   const heardRef = useRef(new Set<number>())
   const soundRef = useRef(true)
   const reduceRef = useRef(false)
+  const [netRoll, setNetRoll] = useState<{ id: number; value: number } | null>(null)
   const syncedRef = useRef(new Set<string>())
   const starterRef = useRef(0)
   stateRef.current = state
@@ -208,7 +209,7 @@ function Match({
 
   useEffect(() => {
     if (!host || !animating) return
-    const timer = window.setInterval(() => {
+    const sendMotion = () => {
       const current = stateRef.current
       seqRef.current += 1
       net.broadcast({
@@ -218,8 +219,11 @@ function Match({
         phase: current.phase,
         banner: current.banner,
         cue: audibleCue(current),
+        face: dieFace(current),
       } satisfies Wire)
-    }, 50)
+    }
+    sendMotion()
+    const timer = window.setInterval(sendMotion, 50)
     return () => window.clearInterval(timer)
   }, [host, animating, net.broadcast])
 
@@ -249,6 +253,11 @@ function Match({
           dispatch({ type: "roll", value: rollDie() })
         }
         return
+      }
+      if (!host && msg.t === "motion" && msg.cue?.kind === "dice" && typeof msg.face === "number") {
+        const id = msg.cue.id
+        const value = msg.face
+        setNetRoll((prev) => (prev && prev.id === id && prev.value === value ? prev : { id, value }))
       }
       if (!host && msg.t === "motion" && msg.cue) hear(msg.cue)
       const next = applyNet(stateRef.current, seenRef.current, msg)
@@ -334,7 +343,14 @@ function Match({
       state: { ...state, players, current, phase: { type: "turn" }, banner: `${players[current]?.name ?? "Player"} to play` },
     })
   }, [host, roster, state])
-  const dieValue = state.phase.type === "rolling" ? state.phase.value : lastDie(state)
+  const localRollId = diceCueId(state)
+  const rollKey = Math.max(localRollId, netRoll?.id ?? 0)
+  const dieValue =
+    state.phase.type === "rolling"
+      ? state.phase.value
+      : netRoll && netRoll.id > localRollId
+        ? netRoll.value
+        : lastDie(state)
 
   const start = () => {
     if (!host || roster.length < 2) return
@@ -546,7 +562,7 @@ function Match({
             ))}
           </ul>
           <div className="flex items-center gap-2">
-            <Dice value={dieValue} spinning={state.phase.type === "rolling"} />
+            <Dice value={dieValue} spinning={state.phase.type === "rolling"} rollKey={rollKey} />
             {state.phase.type === "won" && host ? (
               <button
                 type="button"
@@ -678,6 +694,18 @@ function MicButton({ on, toggle }: { on: boolean; toggle: () => void }) {
       {on ? <Mic size={18} /> : <MicOff size={18} />}
     </button>
   )
+}
+
+function diceCueId(state: GameState) {
+  for (let i = state.cues.length - 1; i >= 0; i--) {
+    if (state.cues[i].kind === "dice") return state.cues[i].id
+  }
+  return 0
+}
+
+function dieFace(state: GameState) {
+  if (state.phase.type === "rolling") return state.phase.value
+  return lastDie(state)
 }
 
 function audibleCue(state: GameState): SoundCue | null {

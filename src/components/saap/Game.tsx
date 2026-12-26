@@ -370,7 +370,7 @@ export function SaapSeedhi() {
             })}
           </ul>
           <div className="flex items-center gap-2">
-            <Dice value={dieValue} spinning={spinning} />
+            <Dice value={dieValue} spinning={spinning} rollKey={diceCueId(state.cues)} />
             {won ? (
               <button
                 type="button"
@@ -465,6 +465,13 @@ function SoundButton({ sound, onToggle }: { sound: boolean; onToggle: () => void
       {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
     </button>
   )
+}
+
+function diceCueId(cues: { id: number; kind: string }[]) {
+  for (let i = cues.length - 1; i >= 0; i--) {
+    if (cues[i].kind === "dice") return cues[i].id
+  }
+  return 0
 }
 
 function lastDie(cues: { kind: string; text: string }[]) {

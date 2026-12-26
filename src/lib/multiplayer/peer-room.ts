@@ -475,10 +475,15 @@ export class PeerMesh {
   }
 
   private publish(env: Envelope) {
-    const motion =
-      env.t === "game" && !!env.data && typeof env.data === "object" && (env.data as { t?: string }).t === "motion"
-    // Roll frames are coalesced. Joins and settled boards still go out immediately.
-    this.wire?.send(JSON.stringify(env), !motion)
+    let immediate = true
+    if (env.t === "game" && env.data && typeof env.data === "object") {
+      const data = env.data as { t?: string; phase?: { type?: string; elapsed?: number } }
+      if (data.t === "motion") {
+        const elapsed = data.phase?.elapsed
+        immediate = data.phase?.type === "rolling" && (typeof elapsed !== "number" || elapsed < 0.12)
+      }
+    }
+    this.wire?.send(JSON.stringify(env), immediate)
   }
 
   private nonce() {

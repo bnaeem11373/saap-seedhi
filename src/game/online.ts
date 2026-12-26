@@ -45,7 +45,7 @@ export type SoundCue = { id: number; kind: "dice" | "snake" | "ladder" | "win" |
 export type Wire =
   | { t: "roll" }
   | { t: "state"; seq: number; state: GameState }
-  | { t: "motion"; seq: number; players: Player[]; phase: Phase; banner: string; cue?: SoundCue | null }
+  | { t: "motion"; seq: number; players: Player[]; phase: Phase; banner: string; cue?: SoundCue | null; face?: number }
 
 export function parseWire(data: unknown): Wire | null {
   if (!data || typeof data !== "object") return null
@@ -57,6 +57,7 @@ export function parseWire(data: unknown): Wire | null {
     phase?: Phase
     banner?: string
     cue?: SoundCue | null
+    face?: unknown
   }
   if (msg.t === "roll") return { t: "roll" }
   if (msg.t === "state" && typeof msg.seq === "number" && msg.state && Array.isArray(msg.state.players)) {
@@ -70,7 +71,15 @@ export function parseWire(data: unknown): Wire | null {
     typeof msg.phase === "object" &&
     typeof msg.banner === "string"
   ) {
-    return { t: "motion", seq: msg.seq, players: msg.players, phase: msg.phase, banner: msg.banner, cue: soundCue(msg.cue) }
+    return {
+      t: "motion",
+      seq: msg.seq,
+      players: msg.players,
+      phase: msg.phase,
+      banner: msg.banner,
+      cue: soundCue(msg.cue),
+      face: typeof msg.face === "number" && msg.face >= 1 && msg.face <= 6 ? msg.face : undefined,
+    }
   }
   return null
 }

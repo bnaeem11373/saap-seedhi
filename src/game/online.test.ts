@@ -107,8 +107,12 @@ describe("online sync", () => {
       phase: { type: "rolling", value: 4, elapsed: 0.1 },
       banner: "Ada's roll",
       cue: { id: 3, kind: "dice" },
+      face: 4,
     })
     assert.equal(motion?.t, "motion")
-    if (motion?.t === "motion") assert.deepEqual(motion.cue, { id: 3, kind: "dice" })
+    if (motion?.t === "motion") {
+      assert.deepEqual(motion.cue, { id: 3, kind: "dice" })
+      assert.equal(motion.face, 4)
+    }
   })
 })
