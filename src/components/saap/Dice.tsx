@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react"
 
+const PIPS: Record<number, number[]> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+}
+
 type Props = {
   value: number
   spinning: boolean
@@ -29,11 +38,16 @@ export function Dice({ value, spinning, rollKey }: Props) {
   }, [rolling, face])
 
   const shown = rolling ? tick : face
+  const on = new Set(PIPS[shown])
 
   return (
     <div className="die-scene">
       <div className={rolling ? "die-flat is-rolling" : "die-flat"} role="img" aria-label={rolling ? "Die rolling" : `Die showing ${shown}`}>
-        {shown}
+        <div className="die-pips">
+          {Array.from({ length: 9 }, (_, pip) => (
+            <span key={pip} className={on.has(pip) ? "pip on" : "pip"} />
+          ))}
+        </div>
       </div>
     </div>
   )
