@@ -4,7 +4,7 @@ import { playCue, unlockAudio } from "@/game/audio"
 import { fairInt, rollDie } from "@/game/die"
 import { defaultRoster, initialState, reducer, type Player, type PlayerKind } from "@/game/machine"
 import { SEATS, type Seat } from "@/game/rules"
-import { isTheme, type ThemeId } from "@/game/themes"
+import { isTheme, themeStyle, type ThemeId } from "@/game/themes"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { InstallButton } from "./InstallButton"
@@ -245,7 +245,7 @@ export function SaapSeedhi() {
 
   if (state.phase.type === "setup") {
     return (
-      <main className="shell">
+      <main className="shell" style={themeStyle(theme)}>
         <header className="mx-auto flex w-full max-w-[32rem] items-center justify-between gap-3 px-3 pt-2">
           <div>
             <p className="kicker">From the back of the Ludo board</p>
@@ -299,7 +299,7 @@ export function SaapSeedhi() {
       className="shell"
       data-turn={turnSeat}
       data-won={won ? "true" : undefined}
-      style={{ ["--turn" as string]: `var(--color-seat-${turnSeat ?? "gold"})` }}
+      style={{ ["--turn" as string]: `var(--color-seat-${turnSeat ?? "gold"})`, ...themeStyle(theme) }}
     >
       <header className="flex items-center justify-between gap-2 px-3 pt-1.5">
         <h1 className="font-sans text-xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>

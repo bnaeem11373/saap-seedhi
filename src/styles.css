@@ -77,6 +77,9 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  background:
+    radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--color-primary) 18%, transparent), transparent 55%),
+    var(--color-bg);
 }
 
 .splash {
@@ -136,7 +139,7 @@
   flex-direction: column;
   justify-content: flex-start;
   gap: 0.35rem;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .play {

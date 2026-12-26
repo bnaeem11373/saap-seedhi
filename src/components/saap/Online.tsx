@@ -15,7 +15,7 @@ import {
 } from "@/game/online"
 import { SEATS, type Seat } from "@/game/rules"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
-import { type ThemeId } from "@/game/themes"
+import { themeStyle, type ThemeId } from "@/game/themes"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { LeaveButton } from "./Leave"
@@ -360,7 +360,7 @@ function Match({
       <main
         className="shell"
         data-turn={mineSeat}
-        style={{ ["--turn" as string]: `var(--color-seat-${mineSeat ?? "gold"})` }}
+        style={{ ["--turn" as string]: `var(--color-seat-${mineSeat ?? "gold"})`, ...themeStyle(theme) }}
       >
         <header className="mx-auto flex w-full max-w-[32rem] items-center justify-between gap-3 px-3 pt-3">
           <div>
@@ -455,7 +455,7 @@ function Match({
       className="shell"
       data-turn={turnSeat}
       data-won={won ? "true" : undefined}
-      style={{ ["--turn" as string]: `var(--color-seat-${turnSeat ?? "gold"})` }}
+      style={{ ["--turn" as string]: `var(--color-seat-${turnSeat ?? "gold"})`, ...themeStyle(theme) }}
     >
       <header className="flex items-center justify-between gap-3 px-3 pt-2">
         <div className="min-w-0">
