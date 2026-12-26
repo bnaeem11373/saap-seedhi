@@ -12,27 +12,22 @@ export type Link = {
 
 export const SEATS: Seat[] = ["gold", "jade", "coral", "ivory", "violet", "amber"]
 
-/** Classic commercial board: trigger square → where you end. */
+/** Spread out so neighboring squares are not also snakes or ladders. 98 still drops to 77. */
 export const LINKS: Link[] = [
   { start: 3, end: 38, kind: "ladder", bow: 0 },
-  { start: 4, end: 14, kind: "ladder", bow: 0 },
-  { start: 9, end: 31, kind: "ladder", bow: 0 },
-  { start: 21, end: 42, kind: "ladder", bow: 0 },
-  { start: 28, end: 84, kind: "ladder", bow: 0 },
-  { start: 36, end: 44, kind: "ladder", bow: 0 },
-  { start: 51, end: 67, kind: "ladder", bow: 0 },
-  { start: 71, end: 91, kind: "ladder", bow: 0 },
-  { start: 80, end: 97, kind: "ladder", bow: 0 },
-  { start: 16, end: 6, kind: "snake", bow: 22 },
-  { start: 47, end: 26, kind: "snake", bow: -42 },
-  { start: 49, end: 11, kind: "snake", bow: 48 },
-  { start: 56, end: 53, kind: "snake", bow: -18 },
-  { start: 62, end: 19, kind: "snake", bow: 46 },
-  { start: 64, end: 60, kind: "snake", bow: 18 },
-  { start: 87, end: 24, kind: "snake", bow: -52 },
-  { start: 93, end: 73, kind: "snake", bow: 32 },
+  { start: 12, end: 31, kind: "ladder", bow: 0 },
+  { start: 23, end: 51, kind: "ladder", bow: 0 },
+  { start: 36, end: 64, kind: "ladder", bow: 0 },
+  { start: 49, end: 72, kind: "ladder", bow: 0 },
+  { start: 62, end: 85, kind: "ladder", bow: 0 },
+  { start: 75, end: 93, kind: "ladder", bow: 0 },
+  { start: 29, end: 7, kind: "snake", bow: 26 },
+  { start: 42, end: 16, kind: "snake", bow: -34 },
+  { start: 55, end: 33, kind: "snake", bow: 30 },
+  { start: 68, end: 46, kind: "snake", bow: -38 },
+  { start: 81, end: 58, kind: "snake", bow: 28 },
+  { start: 90, end: 70, kind: "snake", bow: -24 },
   { start: 98, end: 77, kind: "snake", bow: 36 },
-  { start: 37, end: 15, kind: "snake", bow: 28 },
 ]
 
 export const LINK_AT = new Map(LINKS.map((link) => [link.start, link]))

@@ -190,10 +190,10 @@ export function Board({ players, active, mover, shake, champion = false, theme =
             <g key={`n-${n}`}>
               <text
                 x={origin.x + 9}
-                y={origin.y + 24}
+                y={origin.y + 27}
                 fill={n === 100 ? "var(--color-fg)" : "var(--color-muted)"}
                 fontFamily="var(--font-sans)"
-                fontSize={n === 100 ? 22 : 18}
+                fontSize={n === 100 ? 26 : 21}
                 fontWeight={700}
               >
                 {n}
