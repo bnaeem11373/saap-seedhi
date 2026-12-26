@@ -31,7 +31,7 @@ export const LINKS: Link[] = [
   { start: 64, end: 60, kind: "snake", bow: 18 },
   { start: 87, end: 24, kind: "snake", bow: -52 },
   { start: 93, end: 73, kind: "snake", bow: 32 },
-  { start: 98, end: 78, kind: "snake", bow: 36 },
+  { start: 98, end: 77, kind: "snake", bow: 36 },
   { start: 37, end: 15, kind: "snake", bow: 28 },
 ]
 
