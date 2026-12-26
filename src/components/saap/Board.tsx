@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import {
   LINKS,
   LINK_AT,
@@ -11,6 +12,7 @@ import {
   type Point,
   type Seat,
 } from "@/game/rules"
+import { themeStyle, type ThemeId } from "@/game/themes"
 
 const SEAT_FILL: Record<Seat, string> = {
   gold: "var(--color-seat-gold)",
@@ -42,6 +44,7 @@ type Props = {
   mover: { index: number; point: Point } | null
   shake: boolean
   champion?: boolean
+  theme?: ThemeId
 }
 
 function chevron(n: number, origin: Point, cell: number) {
@@ -62,13 +65,17 @@ function chevron(n: number, origin: Point, cell: number) {
   return `M ${bx + px * 4} ${by + py * 4} L ${tipx} ${tipy} L ${bx - px * 4} ${by - py * 4}`
 }
 
-export function Board({ players, active, mover, shake, champion = false }: Props) {
+export function Board({ players, active, mover, shake, champion = false, theme = "night" }: Props) {
   const snakes = LINKS.filter((link) => link.kind === "snake")
   const ladders = LINKS.filter((link) => link.kind === "ladder")
   const cell = cellSize()
 
   return (
-    <div className={shake ? "board-frame board-shake" : "board-frame"}>
+    <div
+      className={shake ? "board-frame board-shake" : "board-frame"}
+      data-theme={theme}
+      style={themeStyle(theme) as CSSProperties | undefined}
+    >
       <svg viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Snakes and ladders board, squares 1 to 100">
         <defs>
           <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
@@ -183,11 +190,11 @@ export function Board({ players, active, mover, shake, champion = false }: Props
             <g key={`n-${n}`}>
               <text
                 x={origin.x + 9}
-                y={origin.y + 20}
+                y={origin.y + 24}
                 fill={n === 100 ? "var(--color-fg)" : "var(--color-muted)"}
                 fontFamily="var(--font-sans)"
-                fontSize={n === 100 ? 18 : 14}
-                fontWeight={650}
+                fontSize={n === 100 ? 22 : 18}
+                fontWeight={700}
               >
                 {n}
               </text>

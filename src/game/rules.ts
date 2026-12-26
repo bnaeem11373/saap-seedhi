@@ -14,7 +14,7 @@ export const SEATS: Seat[] = ["gold", "jade", "coral", "ivory", "violet", "amber
 
 /** Classic commercial board: trigger square → where you end. */
 export const LINKS: Link[] = [
-  { start: 1, end: 38, kind: "ladder", bow: 0 },
+  { start: 3, end: 38, kind: "ladder", bow: 0 },
   { start: 4, end: 14, kind: "ladder", bow: 0 },
   { start: 9, end: 31, kind: "ladder", bow: 0 },
   { start: 21, end: 42, kind: "ladder", bow: 0 },
@@ -32,7 +32,7 @@ export const LINKS: Link[] = [
   { start: 87, end: 24, kind: "snake", bow: -52 },
   { start: 93, end: 73, kind: "snake", bow: 32 },
   { start: 95, end: 75, kind: "snake", bow: -40 },
-  { start: 98, end: 78, kind: "snake", bow: 36 },
+  { start: 37, end: 15, kind: "snake", bow: 28 },
 ]
 
 export const LINK_AT = new Map(LINKS.map((link) => [link.start, link]))

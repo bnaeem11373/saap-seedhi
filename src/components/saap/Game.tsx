@@ -4,9 +4,11 @@ import { playCue, unlockAudio } from "@/game/audio"
 import { fairInt, rollDie } from "@/game/die"
 import { defaultRoster, initialState, reducer, type Player, type PlayerKind } from "@/game/machine"
 import { SEATS, type Seat } from "@/game/rules"
+import { isTheme, type ThemeId } from "@/game/themes"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { InstallButton } from "./InstallButton"
+import { ThemePicker } from "./ThemePicker"
 import { LeaveButton, SureButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
 import { WinPop } from "./WinPop"
@@ -20,6 +22,7 @@ type Memory = {
   sound: boolean
   exact: boolean
   name: string
+  theme: ThemeId
 }
 
 const SEAT_CLASS: Record<Seat, string> = {
@@ -41,6 +44,7 @@ function loadMemory(): Memory | null {
       sound: parsed.sound !== false,
       exact: parsed.exact !== false,
       name: typeof parsed.name === "string" ? parsed.name.trim().slice(0, 16) : "",
+      theme: isTheme(parsed.theme) ? parsed.theme : "night",
     }
   } catch {
     return null
@@ -112,6 +116,7 @@ export function SaapSeedhi() {
   const [shake, setShake] = useState(false)
   const [link, setLink] = useState<{ code: string; name: string; host: boolean } | null>(null)
   const [picking, setPicking] = useState(false)
+  const [theme, setTheme] = useState<ThemeId>("night")
   const [booting, setBooting] = useState(true)
   const reduceRef = useRef(false)
   const playedRef = useRef(0)
@@ -143,14 +148,15 @@ export function SaapSeedhi() {
     if (memory) {
       dispatch({ type: "hydrate", exact: memory.exact, wins: memory.wins, name: memory.name })
       setSound(memory.sound)
+      setTheme(memory.theme)
     }
     setReady(true)
   }, [])
 
   useEffect(() => {
     if (!ready) return
-    saveMemory({ wins: state.wins, sound, exact: state.exact })
-  }, [ready, state.wins, state.exact, sound])
+    saveMemory({ wins: state.wins, sound, exact: state.exact, theme })
+  }, [ready, state.wins, state.exact, sound, theme])
 
   const animating = state.phase.type === "rolling" || state.phase.type === "walking" || state.phase.type === "riding"
 
@@ -227,6 +233,8 @@ export function SaapSeedhi() {
         code={link.code}
         name={link.name}
         host={link.host}
+        theme={theme}
+        onTheme={setTheme}
         onLeave={() => {
           clearRoom()
           setLink(null)
@@ -249,6 +257,8 @@ export function SaapSeedhi() {
           {picking ? (
             <OnlineEntry
               onBack={() => setPicking(false)}
+              theme={theme}
+              onTheme={setTheme}
               onJoin={(next) => {
                 unlockAudio()
                 try {
@@ -264,6 +274,8 @@ export function SaapSeedhi() {
               initialPlayers={state.players}
               exact={state.exact}
               wins={state.wins}
+              theme={theme}
+              onTheme={setTheme}
               onOnline={() => setPicking(true)}
               onStart={(players, exact) => {
                 unlockAudio()
@@ -309,7 +321,7 @@ export function SaapSeedhi() {
       </header>
       <div className="play">
         <div className="play-board">
-          <Board players={state.players} active={activeIndex} mover={mover} shake={shake} champion={won} />
+          <Board players={state.players} active={activeIndex} mover={mover} shake={shake} champion={won} theme={theme} />
           {state.phase.type === "won" && turnSeat ? (
             <WinPop name={state.players[state.phase.who]?.name ?? "Winner"} seat={turnSeat} />
           ) : null}
@@ -467,12 +479,16 @@ function Setup({
   initialPlayers,
   exact,
   wins,
+  theme,
+  onTheme,
   onStart,
   onOnline,
 }: {
   initialPlayers: Player[]
   exact: boolean
   wins: Record<string, number>
+  theme: ThemeId
+  onTheme: (theme: ThemeId) => void
   onStart: (players: Player[], exact: boolean) => void
   onOnline: () => void
 }) {
@@ -496,6 +512,7 @@ function Setup({
         <p className="kicker">Pass and play</p>
         <h2 className="font-sans text-lg font-semibold leading-tight tracking-tight">Who’s at the board?</h2>
       </div>
+      <ThemePicker value={theme} onChange={onTheme} />
       <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Number of players">
         {[2, 3, 4, 5, 6].map((n) => (
           <button

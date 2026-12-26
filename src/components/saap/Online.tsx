@@ -15,19 +15,25 @@ import {
 } from "@/game/online"
 import { SEATS, type Seat } from "@/game/rules"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
+import { type ThemeId } from "@/game/themes"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { LeaveButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
+import { ThemePicker } from "./ThemePicker"
 import { WinPop } from "./WinPop"
 import { moverPoint } from "./motion"
 
 export function OnlineEntry({
   onBack,
   onJoin,
+  theme,
+  onTheme,
 }: {
   onBack: () => void
   onJoin: (room: { code: string; name: string; host: boolean }) => void
+  theme: ThemeId
+  onTheme: (theme: ThemeId) => void
 }) {
   const [name, setName] = useState(rememberedName)
   const [code, setCode] = useState("")
@@ -49,6 +55,7 @@ export function OnlineEntry({
         <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight">Play a friend</h2>
         <p className="text-sm text-muted">Host a room and read them the code, or join theirs.</p>
       </div>
+      <ThemePicker value={theme} onChange={onTheme} />
       <input
         value={name}
         maxLength={16}
@@ -99,25 +106,33 @@ export function OnlineMatch({
   code,
   name,
   host,
+  theme,
+  onTheme,
   onLeave,
 }: {
   code: string
   name: string
   host: boolean
+  theme: ThemeId
+  onTheme: (theme: ThemeId) => void
   onLeave: () => void
 }) {
-  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} onLeave={onLeave} />
+  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} theme={theme} onTheme={onTheme} onLeave={onLeave} />
 }
 
 function Match({
   code,
   name,
   host,
+  theme,
+  onTheme,
   onLeave,
 }: {
   code: string
   name: string
   host: boolean
+  theme: ThemeId
+  onTheme: (theme: ThemeId) => void
   onLeave: () => void
 }) {
   const net = useP2PRoom({ room: code, name, host })
@@ -410,6 +425,7 @@ function Match({
               )
             })}
           </ul>
+          <ThemePicker value={theme} onChange={onTheme} />
           {host ? (
             <button
               type="button"
@@ -471,6 +487,7 @@ function Match({
             mover={moverPoint(state)}
             shake={shake}
             champion={won}
+            theme={theme}
           />
           {state.phase.type === "won" && turnSeat ? (
             <WinPop name={state.players[state.phase.who]?.name ?? "Winner"} seat={turnSeat} />
