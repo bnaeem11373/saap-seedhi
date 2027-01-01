@@ -29,7 +29,7 @@ Wins, sound, and the exact-finish setting stay in the browser (`localStorage` ke
 
 Signing in is optional. It uses Google through the same Supabase project as Safarpolis, but the accounts are separate: someone has a Saap Seedhi account only after they tap **Create account** here, which adds their row to `saap_profiles`. The name, color, theme, settings, games and wins are saved there.
 
-`https://bnaeem11373.github.io/saap-seedhi/` must be listed in Supabase under Authentication > URL Configuration > Redirect URLs, or Google sends players to Safarpolis instead.
+Supabase already sends players back to `https://bnaeem11373.github.io/saap-seedhi/` after Google. If the game moves to another web address, add that address in Supabase under Authentication > URL Configuration > Redirect URLs.
 
 ## Change and publish
 
