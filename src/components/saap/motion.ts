@@ -1,8 +1,7 @@
 import {
-  cubicAt,
-  linkCurve,
   porchPoint,
   smoothstep,
+  snakeCurve,
   squareCenter,
   LINK_AT,
   type Point,
@@ -34,7 +33,7 @@ export function moverPoint(state: GameState): { index: number; point: Point } | 
     }
     const link = LINK_AT.get(phase.from)
     if (!link) return { index: phase.who, point: squareCenter(phase.to) }
-    return { index: phase.who, point: cubicAt(linkCurve(link), t) }
+    return { index: phase.who, point: snakeCurve(link).at(t) }
   }
   return null
 }

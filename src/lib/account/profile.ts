@@ -1,6 +1,6 @@
 import type { GameState, Player } from "../../game/machine.ts"
 import { SEATS, type Seat } from "../../game/rules.ts"
-import { isTheme, type ThemeId } from "../../game/themes.ts"
+import { toTheme, type ThemeId } from "../../game/themes.ts"
 
 export type Profile = {
   name: string
@@ -24,7 +24,7 @@ export function readProfile(row: Record<string, unknown>): Profile {
   return {
     name: cleanName(String(row.name ?? "")) || "Player",
     seat: SEATS.find((seat) => seat === row.seat) ?? "gold",
-    theme: isTheme(row.theme) ? row.theme : "night",
+    theme: toTheme(row.theme),
     sound: row.sound !== false,
     exact: row.exact !== false,
     games: Number(row.games) || 0,

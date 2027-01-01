@@ -1,5 +1,5 @@
-import { useEffect, useReducer, useRef, useState } from "react"
-import { Dices, Mic, MicOff, Volume2, VolumeX } from "lucide-react"
+import { useEffect, useReducer, useRef, useState, type ReactNode } from "react"
+import { ChevronLeft, Mic, MicOff, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
 import { fairInt, rollDie } from "@/game/die"
 import { initialState, reducer, type GameState, type Player } from "@/game/machine"
@@ -13,25 +13,25 @@ import {
   type SoundCue,
   type Wire,
 } from "@/game/online"
-import { SEATS, type Seat } from "@/game/rules"
+import type { Seat } from "@/game/rules"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
-import { themeStyle, type ThemeId } from "@/game/themes"
-import { Board } from "./Board"
+import type { Look, ThemeId } from "@/game/themes"
 import { resultFor } from "@/lib/account/profile"
-import { Dice } from "./Dice"
 import { useFinishedGame } from "./finished"
 import { LeaveButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
-import { ThemePicker } from "./ThemePicker"
-import { WinPop } from "./WinPop"
-import { moverPoint } from "./motion"
+import { LookRow } from "./LookPicker"
+import { ColorDot } from "./Setup"
+import { Table } from "./Table"
 
 export function OnlineEntry({
+  tools,
   onBack,
   onJoin,
   theme,
   onTheme,
 }: {
+  tools: ReactNode
   onBack: () => void
   onJoin: (room: { code: string; name: string; host: boolean }) => void
   theme: ThemeId
@@ -44,7 +44,7 @@ export function OnlineEntry({
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="screen screen-plain"
       onSubmit={(event) => {
         event.preventDefault()
         if (!readyName || readyCode.length < 4) return
@@ -52,54 +52,62 @@ export function OnlineEntry({
         onJoin({ code: readyCode, name: readyName, host: false })
       }}
     >
-      <div>
-        <p className="kicker">Online</p>
-        <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight">Play a friend</h2>
-        <p className="text-sm text-muted">Host a room and read them the code, or join theirs.</p>
-      </div>
-      <ThemePicker value={theme} onChange={onTheme} />
-      <input
-        value={name}
-        maxLength={16}
-        placeholder="Your name"
-        aria-label="Your name"
-        className="rounded-xl bg-bg px-3 py-2 text-fg ring-1 ring-line outline-none"
-        onChange={(event) => {
-          setName(event.target.value)
-          rememberName(event.target.value)
-        }}
-      />
-      <button
-        type="button"
-        className="h-12 rounded-full bg-primary text-base font-semibold text-bg disabled:opacity-50"
-        disabled={!readyName}
-        onClick={() => {
-          unlockAudio()
-          onJoin({ code: makeCode(), name: readyName, host: true })
-        }}
-      >
-        Host a room
-      </button>
-      <div className="flex gap-2">
-        <input
-          value={code}
-          maxLength={4}
-          placeholder="Code"
-          aria-label="Room code"
-          className="min-w-0 flex-1 rounded-xl bg-bg px-3 py-2 text-fg uppercase ring-1 ring-line outline-none"
-          onChange={(event) => setCode(normalizeCode(event.target.value))}
-        />
-        <button
-          type="submit"
-          className="h-11 rounded-full border border-line px-4 text-sm font-semibold disabled:opacity-50"
-          disabled={!readyName || readyCode.length < 4}
-        >
-          Join
+      <div className="screen-head">
+        <button type="button" className="icon-btn" aria-label="Back" onClick={onBack}>
+          <ChevronLeft size={20} />
         </button>
+        <div className="tools">{tools}</div>
       </div>
-      <button type="button" className="h-11 rounded-full text-sm text-muted" onClick={onBack}>
-        Play on this screen
-      </button>
+      <div className="screen-body">
+        <div>
+          <h1 className="text-[2.35rem]">Play a friend</h1>
+          <p className="text-muted">Host a room and read them the code, or join theirs.</p>
+        </div>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-semibold">Your name</span>
+          <input
+            className="field"
+            value={name}
+            maxLength={16}
+            onChange={(event) => {
+              setName(event.target.value)
+              rememberName(event.target.value)
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn"
+          disabled={!readyName}
+          onClick={() => {
+            unlockAudio()
+            onJoin({ code: makeCode(), name: readyName, host: true })
+          }}
+        >
+          Host a room
+        </button>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="room-code" className="font-semibold">
+            Room code
+          </label>
+          <div className="flex gap-2.5">
+            <input
+              id="room-code"
+              className="field min-w-0 flex-1 uppercase"
+              value={code}
+              maxLength={4}
+              autoComplete="off"
+              onChange={(event) => setCode(normalizeCode(event.target.value))}
+            />
+            <button type="submit" className="btn btn-soft px-7" disabled={!readyName || readyCode.length < 4}>
+              Join
+            </button>
+          </div>
+        </div>
+        <div className="card">
+          <LookRow value={theme} onChange={onTheme} />
+        </div>
+      </div>
     </form>
   )
 }
@@ -108,6 +116,7 @@ export function OnlineMatch({
   code,
   name,
   host,
+  look,
   theme,
   onTheme,
   favorite,
@@ -117,19 +126,21 @@ export function OnlineMatch({
   code: string
   name: string
   host: boolean
+  look: Look
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
   favorite?: Seat
   onResult?: (won: boolean) => void
   onLeave: () => void
 }) {
-  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} theme={theme} onTheme={onTheme} favorite={favorite} onResult={onResult} onLeave={onLeave} />
+  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} look={look} theme={theme} onTheme={onTheme} favorite={favorite} onResult={onResult} onLeave={onLeave} />
 }
 
 function Match({
   code,
   name,
   host,
+  look,
   theme,
   onTheme,
   favorite,
@@ -139,6 +150,7 @@ function Match({
   code: string
   name: string
   host: boolean
+  look: Look
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
   favorite?: Seat
@@ -147,7 +159,6 @@ function Match({
 }) {
   const net = useP2PRoom({ room: code, name, host })
   const [claim, setClaim] = useState<Seat | null>(null)
-  const [colorOpen, setColorOpen] = useState(false)
   const [state, dispatch] = useReducer(reducer, undefined, initialState)
   const [sound, setSound] = useState(true)
   const [shake, setShake] = useState(false)
@@ -347,7 +358,6 @@ function Match({
     { id: net.selfId, name, seat: claim ?? undefined },
     net.peers.map((peer) => ({ id: peer.id, name: peer.name, seat: peer.seat })),
   )
-  const mineSeat = roster.find((player) => player.id === net.selfId)?.seat
 
   useEffect(() => {
     if (!host || state.phase.type !== "turn") return
@@ -392,294 +402,129 @@ function Match({
     net.send({ t: "roll" } satisfies Wire)
   }
 
+  const soundButton = (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-pressed={sound}
+      aria-label={sound ? "Mute sound" : "Turn sound on"}
+      onClick={() => {
+        unlockAudio()
+        setSound((on) => !on)
+      }}
+    >
+      {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+    </button>
+  )
+  const micButton = <MicButton on={net.mic} toggle={() => net.setMic(!net.mic)} />
+
   if (lobby) {
     const taken = (seat: Seat) => roster.some((player) => player.id !== net.selfId && player.seat === seat)
     return (
-      <main
-        className="shell"
-        data-turn={mineSeat}
-        style={{ ["--turn" as string]: `var(--color-seat-${mineSeat ?? "gold"})`, ...themeStyle(theme) }}
-      >
-        <header className="mx-auto flex w-full max-w-[32rem] items-center justify-between gap-3 px-3 pt-3">
-          <div>
-            <p className="kicker">Online</p>
-            <h1 className="font-sans text-3xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
+      <main className="shell">
+        <div className="screen screen-plain">
+          <div className="screen-head">
+            <LeaveButton onLeave={onLeave} />
+            <div className="tools">
+              {soundButton}
+              {micButton}
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <MicButton on={net.mic} toggle={() => net.setMic(!net.mic)} />
-            <button
-              type="button"
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-bg text-fg"
-              aria-pressed={sound}
-              aria-label={sound ? "Mute sound" : "Turn sound on"}
-              onClick={() => {
-                unlockAudio()
-                setSound((on) => !on)
-              }}
-            >
-              {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
-            </button>
+          <div className="screen-body">
+            <div>
+              <p className="text-muted">Room code</p>
+              <h1 className="text-[3.4rem] tracking-[0.12em]" data-testid="room-code">
+                {code}
+              </h1>
+              <p className="text-muted">{net.joined ? `${roster.length} of 6 here. Others can still join.` : "Connecting…"}</p>
+            </div>
+            <ul className="card">
+              {roster.map((player) => {
+                const peer = net.peers.find((item) => item.id === player.id)
+                const here = player.id === net.selfId
+                const ok = here || peer?.connectionState === "connected"
+                const id = player.id
+                return (
+                  <li key={player.id} className="player-row">
+                    {here ? (
+                      <ColorDot
+                        seat={player.seat}
+                        taken={taken}
+                        onPick={(seat) => {
+                          setClaim(seat)
+                          net.setSeat(seat)
+                        }}
+                      />
+                    ) : (
+                      <span className="color-btn">
+                        <span style={{ background: `var(--color-seat-${player.seat})` }} />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate font-semibold">{player.name}</span>
+                    {!here && id ? <QuietButton muted={net.muted.includes(id)} toggle={() => net.toggleMute(id)} /> : null}
+                    <span className="pl-3 pr-4 text-muted">{here ? "You" : ok ? "Here" : "Connecting"}</span>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="card">
+              <LookRow value={theme} onChange={onTheme} />
+            </div>
           </div>
-        </header>
-        <div className="settings">
-          <div>
-            <p className="kicker">Room</p>
-            <p className="font-sans text-4xl font-bold tracking-[0.18em] text-fg" data-testid="room-code">
-              {code}
-            </p>
-            <p className="text-sm text-muted">{net.joined ? "Connected" : "Connecting…"}</p>
+          <div className="screen-foot">
+            {host ? (
+              <button type="button" className="btn" disabled={connected.length < 1} onClick={start}>
+                {connected.length < 1 ? "Waiting for players" : `Start game with ${roster.length}`}
+              </button>
+            ) : (
+              <p className="text-center text-muted">Waiting for the host to start.</p>
+            )}
           </div>
-          <ul className="flex flex-col gap-1">
-            {roster.map((player) => {
-              const peer = net.peers.find((item) => item.id === player.id)
-              const here = player.id === net.selfId
-              const ok = here || peer?.connectionState === "connected"
-              const id = player.id
-              return (
-                <li key={player.id} className="flex items-center gap-2 rounded-xl px-1 py-1">
-                  {player.id === net.selfId ? (
-                    <SeatDot
-                      seat={player.seat}
-                      open={colorOpen}
-                      taken={taken}
-                      onToggle={() => setColorOpen((open) => !open)}
-                      onClose={() => setColorOpen(false)}
-                      onPick={(seat) => {
-                        setClaim(seat)
-                        net.setSeat(seat)
-                        setColorOpen(false)
-                      }}
-                    />
-                  ) : (
-                    <span
-                      className="size-8 shrink-0 rounded-full"
-                      style={{ background: `var(--color-seat-${player.seat})` }}
-                    />
-                  )}
-                  <span className="min-w-0 flex-1 truncate font-medium">{player.name}</span>
-                  {!here && id ? <QuietButton muted={net.muted.includes(id)} toggle={() => net.toggleMute(id)} /> : null}
-                  <span className="text-xs text-muted">{here ? "You" : ok ? "In" : "Connecting"}</span>
-                </li>
-              )
-            })}
-          </ul>
-          <ThemePicker value={theme} onChange={onTheme} />
-          {host ? (
-            <button
-              type="button"
-              className="h-12 rounded-full bg-primary text-base font-semibold text-bg disabled:opacity-50"
-              disabled={connected.length < 1}
-              onClick={start}
-            >
-              {connected.length < 1 ? "Waiting for players" : `Start match · ${roster.length}`}
-            </button>
-          ) : (
-            <p className="text-sm text-muted">Waiting for the host to start.</p>
-          )}
-          <p className="text-sm text-muted">
-            {roster.length} of 6 in this room. Others can still join with the code.
-          </p>
-          <LeaveButton label="Leave room" onLeave={onLeave} />
         </div>
       </main>
     )
   }
 
-  const turnSeat = state.phase.type === "won" ? state.players[state.phase.who]?.seat : current?.seat
-  const won = state.phase.type === "won"
+  const rematch = () => {
+    const first = (starterRef.current + 1) % Math.max(1, state.players.length)
+    starterRef.current = first
+    dispatch({ type: "rematch", first })
+  }
 
   return (
-    <main
-      className="shell"
-      data-turn={turnSeat}
-      data-won={won ? "true" : undefined}
-      style={{ ["--turn" as string]: `var(--color-seat-${turnSeat ?? "gold"})`, ...themeStyle(theme) }}
-    >
-      <header className="flex items-center justify-between gap-3 px-3 pt-2">
-        <div className="min-w-0">
-          <p className="kicker">Room {code}</p>
-          <h1 className="font-sans text-xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <LeaveButton onLeave={onLeave} />
-          <button
-            type="button"
-            className="grid size-11 place-items-center rounded-full border border-line bg-bg text-fg"
-            aria-pressed={sound}
-            aria-label={sound ? "Mute sound" : "Turn sound on"}
-            onClick={() => {
-              unlockAudio()
-              setSound((on) => !on)
-            }}
-          >
-            {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
-          </button>
-          <MicButton on={net.mic} toggle={() => net.setMic(!net.mic)} />
-        </div>
-      </header>
-      <div className="play">
-        <div className="play-board">
-          <Board
-            players={state.players}
-            active={state.phase.type === "won" ? state.phase.who : state.current}
-            mover={moverPoint(state)}
-            shake={shake}
-            champion={won}
-            theme={theme}
-          />
-          {state.phase.type === "won" && turnSeat ? (
-            <WinPop name={state.players[state.phase.who]?.name ?? "Winner"} seat={turnSeat} />
-          ) : null}
-        </div>
-        <section className="dock">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="kicker">{state.phase.type === "won" ? "Winner" : "Now"}</p>
-              <h2
-                className={
-                  won
-                    ? "truncate font-sans text-3xl font-extrabold leading-none tracking-tight"
-                    : "truncate font-sans text-xl font-bold leading-tight"
-                }
-                style={{ color: `var(--color-seat-${turnSeat ?? "gold"})` }}
-              >
-                {state.phase.type === "won" ? state.players[state.phase.who]?.name : current?.name}
-              </h2>
-            </div>
-            <p className="min-w-0 flex-1 truncate text-right text-sm text-muted" aria-live="polite">
-              {state.banner}
-            </p>
-          </div>
-          <ul className="chip-row" data-count={state.players.length}>
-            {state.players.map((player, index) => (
-              <li
-                key={player.id ?? `${player.seat}-${index}`}
-                data-on={
-                  (state.phase.type === "won" && index === state.phase.who) ||
-                  (state.phase.type !== "won" && index === state.current)
-                    ? "true"
-                    : undefined
-                }
-                style={{ ["--seat" as string]: `var(--color-seat-${player.seat})` }}
-                className="min-w-0"
-              >
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className="size-3.5 shrink-0 rounded-full"
-                    style={{ background: `var(--color-seat-${player.seat})` }}
-                  />
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                    {player.name}
-                    {player.id === net.selfId ? " (you)" : ""}
-                  </span>
-                  {player.id && player.id !== net.selfId && player.kind !== "house" ? (
-                    <QuietButton muted={net.muted.includes(player.id)} toggle={() => player.id && net.toggleMute(player.id)} />
-                  ) : null}
-                </span>
-                <span className="block text-sm font-medium tabular-nums text-fg">
-                  {player.kind === "house" ? "Bot · " : ""}
-                  {player.pos === 0 ? "Start" : player.pos}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="flex items-center gap-2">
-            <Dice value={dieValue} spinning={state.phase.type === "rolling"} rollKey={rollKey} />
-            {state.phase.type === "won" && host ? (
-              <button
-                type="button"
-                className="h-12 flex-1 rounded-full bg-primary text-base font-semibold text-bg"
-                onClick={() => {
-                  const first = (starterRef.current + 1) % Math.max(1, state.players.length)
-                  starterRef.current = first
-                  dispatch({ type: "rematch", first })
-                }}
-              >
-                Rematch
-              </button>
-            ) : (
-              <button
-                type="button"
-                className={
-                  mine
-                    ? "inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary text-base font-semibold text-bg"
-                    : "inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-line text-base font-semibold disabled:opacity-70"
-                }
-                disabled={!mine || animating}
-                onClick={roll}
-              >
-                <Dices size={18} />
-                {mine ? "Roll" : animating ? "Moving" : `Waiting`}
-              </button>
-            )}
-          </div>
-        </section>
-      </div>
-    </main>
-  )
-}
-
-
-function SeatDot({
-  seat,
-  open,
-  taken,
-  onToggle,
-  onPick,
-  onClose,
-}: {
-  seat: Seat
-  open: boolean
-  taken: (seat: Seat) => boolean
-  onToggle: () => void
-  onPick: (seat: Seat) => void
-  onClose: () => void
-}) {
-  const buttonRef = useRef<HTMLButtonElement>(null)
-  const [place, setPlace] = useState<{ top: number; left: number } | null>(null)
-  return (
-    <>
-      <button
-        ref={buttonRef}
-        type="button"
-        className="size-8 shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-bg ring-fg/80"
-        style={{ background: `var(--color-seat-${seat})` }}
-        aria-label={`Your color ${seat}`}
-        aria-expanded={open}
-        onClick={() => {
-          const box = buttonRef.current?.getBoundingClientRect()
-          if (!box) return
-          const top = window.innerHeight - box.bottom < 88 ? box.top - 76 : box.bottom + 6
-          setPlace({ top, left: box.left })
-          onToggle()
-        }}
-      />
-      {open && place ? (
+    <Table
+      look={look}
+      state={state}
+      shake={shake}
+      selfId={net.selfId}
+      die={{ value: dieValue, rollKey }}
+      action={
+        state.phase.type === "won"
+          ? host
+            ? { label: "Rematch", onClick: rematch }
+            : { label: "Waiting for host" }
+          : mine && !animating
+            ? { label: "Roll", roll: true, onClick: roll }
+            : { label: animating ? "Moving" : "Waiting" }
+      }
+      left={
         <>
-          <button type="button" className="fixed inset-0 z-30 cursor-default" aria-label="Close colors" onClick={onClose} />
-          <span
-            className="fixed z-40 grid w-[6.6rem] grid-cols-3 gap-1.5 rounded-2xl border border-line bg-surface p-2"
-            style={{ top: place.top, left: place.left }}
-          >
-            {SEATS.map((option) => {
-              const used = taken(option)
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  aria-label={option}
-                  aria-pressed={option === seat}
-                  disabled={used}
-                  className={`size-6 justify-self-center rounded-full disabled:opacity-20 ${option === seat ? "ring-2 ring-fg ring-offset-2 ring-offset-surface" : ""}`}
-                  style={{ background: `var(--color-seat-${option})` }}
-                  onClick={() => onPick(option)}
-                />
-              )
-            })}
-          </span>
+          <LeaveButton onLeave={onLeave} />
+          <span className="truncate text-muted">Room {code}</span>
         </>
-      ) : null}
-    </>
+      }
+      right={
+        <>
+          {soundButton}
+          {micButton}
+        </>
+      }
+      extra={(player) =>
+        player.id && player.id !== net.selfId && player.kind !== "house" ? (
+          <QuietButton muted={net.muted.includes(player.id)} toggle={() => player.id && net.toggleMute(player.id)} />
+        ) : null
+      }
+    />
   )
 }
 
@@ -687,7 +532,7 @@ function QuietButton({ muted, toggle }: { muted: boolean; toggle: () => void }) 
   return (
     <button
       type="button"
-      className="grid size-7 shrink-0 place-items-center rounded-full border border-line bg-bg text-fg"
+      className="quiet-btn"
       aria-pressed={muted}
       aria-label={muted ? "Hear this player again" : "Mute this player on your phone"}
       onClick={toggle}
@@ -701,11 +546,7 @@ function MicButton({ on, toggle }: { on: boolean; toggle: () => void }) {
   return (
     <button
       type="button"
-      className={
-        on
-          ? "grid size-11 shrink-0 place-items-center rounded-full bg-primary text-bg"
-          : "grid size-11 shrink-0 place-items-center rounded-full border border-line bg-bg text-fg"
-      }
+      className={on ? "icon-btn icon-btn-on" : "icon-btn"}
       aria-pressed={on}
       aria-label={on ? "Turn microphone off" : "Turn microphone on"}
       onClick={() => {

@@ -6,7 +6,7 @@ import { cleanName, readProfile, resultFor, seatFirst } from "./profile.ts"
 describe("account profile", () => {
   it("falls back to safe values for anything unexpected in the saved row", () => {
     const profile = readProfile({ name: "  ", seat: "pink", theme: "disco", games: null })
-    assert.deepEqual(profile, { name: "Player", seat: "gold", theme: "night", sound: true, exact: true, games: 0, wins: 0 })
+    assert.deepEqual(profile, { name: "Player", seat: "gold", theme: "garden-auto", sound: true, exact: true, games: 0, wins: 0 })
   })
 
   it("never leaves a trailing space when a long name is cut", () => {

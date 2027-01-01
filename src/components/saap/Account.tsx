@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react"
-import { UserRound, X } from "lucide-react"
-import { SEATS, type Seat } from "@/game/rules"
+import { useState } from "react"
+import { UserRound } from "lucide-react"
+import type { Seat } from "@/game/rules"
 import type { ThemeId } from "@/game/themes"
 import type { Account } from "@/lib/account/use-account"
 import { cleanName } from "@/lib/account/profile"
 import { SureButton } from "./Leave"
+import { Sheet } from "./LookPicker"
 import { rememberedName } from "./name"
+import { SeatDots } from "./Setup"
 
-const PRIMARY = "h-12 w-full rounded-full bg-primary text-base font-semibold text-bg disabled:opacity-50"
-const PLAIN = "h-11 w-full rounded-full border border-line text-sm font-semibold disabled:opacity-50"
+const PRIMARY = "btn"
+const PLAIN = "btn btn-soft"
 
 export function AccountButton({ account, onOpen }: { account: Account; onOpen: () => void }) {
   const { status, profile } = account
@@ -17,7 +19,7 @@ export function AccountButton({ account, onOpen }: { account: Account; onOpen: (
   return (
     <button
       type="button"
-      className="inline-flex h-9 max-w-[10rem] shrink-0 items-center gap-2 rounded-full border border-line bg-bg px-3 text-sm font-semibold text-fg"
+      className="pill-btn max-w-[10rem]"
       aria-label={status === "ready" ? `Your account, ${label}` : label}
       onClick={onOpen}
     >
@@ -42,36 +44,14 @@ export function AccountSheet({
 }) {
   const { status, profile, error } = account
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [onClose])
+  const title =
+    status === "out" ? "Save your profile" : status === "loading" ? "Loading your account…" : status === "stuck" ? "Account not loaded" : status === "new" ? "Create your Saap Seedhi account?" : "Your account"
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-bg/80 p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="account-title"
-        className="relative flex w-full max-w-sm flex-col gap-3 rounded-3xl border border-line bg-surface p-5 text-fg"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <button
-          type="button"
-          className="absolute right-3 top-3 grid size-10 place-items-center rounded-full text-fg"
-          aria-label="Close"
-          onClick={onClose}
-        >
-          <X size={18} />
-        </button>
+    <Sheet title={title} onClose={onClose}>
         {status === "out" ? <SignedOut account={account} /> : null}
-        {status === "loading" ? <Title text="Loading your account…" /> : null}
         {status === "stuck" ? (
           <>
-            <Title text="Account not loaded" />
             <button type="button" className={PRIMARY} onClick={() => void account.retry()}>
               Try again
             </button>
@@ -87,16 +67,7 @@ export function AccountSheet({
             {error}
           </p>
         ) : null}
-      </div>
-    </div>
-  )
-}
-
-function Title({ text }: { text: string }) {
-  return (
-    <h2 id="account-title" className="pr-10 font-sans text-xl font-bold leading-tight">
-      {text}
-    </h2>
+    </Sheet>
   )
 }
 
@@ -104,11 +75,10 @@ function SignedOut({ account }: { account: Account }) {
   const [busy, setBusy] = useState(false)
   return (
     <>
-      <Title text="Save your profile" />
-      <p className="text-sm text-muted">Keep your name, color, theme and wins on any phone. You can still play without signing in.</p>
+      <p className="text-sm text-muted">Keep your name, color, look and wins on any phone. You can still play without signing in.</p>
       <button
         type="button"
-        className="inline-flex h-12 w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white text-base font-semibold text-[#1f1f1f] disabled:opacity-50"
+        className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white text-base font-semibold text-[#1f1f1f] disabled:opacity-50"
         disabled={busy}
         onClick={async () => {
           setBusy(true)
@@ -132,7 +102,7 @@ function NewAccount({ account, settings }: { account: Account; settings: { theme
   const [busy, setBusy] = useState(false)
   return (
     <form
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
       onSubmit={async (event) => {
         event.preventDefault()
         setBusy(true)
@@ -140,7 +110,6 @@ function NewAccount({ account, settings }: { account: Account; settings: { theme
         setBusy(false)
       }}
     >
-      <Title text="Create your Saap Seedhi account?" />
       <p className="text-sm text-muted">
         <span className="break-words text-fg">{account.email}</span> doesn’t have a Saap Seedhi account yet.
       </p>
@@ -163,7 +132,7 @@ function Ready({ account }: { account: Account }) {
   const changed = cleanName(name) !== profile.name || seat !== profile.seat
   return (
     <form
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
       onSubmit={async (event) => {
         event.preventDefault()
         setBusy(true)
@@ -171,8 +140,7 @@ function Ready({ account }: { account: Account }) {
         setBusy(false)
       }}
     >
-      <Title text="Your account" />
-      <p className="-mt-2 break-words text-sm text-muted">{account.email}</p>
+      <p className="-mt-3 break-words text-muted">{account.email}</p>
       <dl className="grid grid-cols-3 gap-2 text-center">
         <Stat label="Games" value={String(profile.games)} />
         <Stat label="Wins" value={String(profile.wins)} />
@@ -185,7 +153,7 @@ function Ready({ account }: { account: Account }) {
       <button type="button" className={PLAIN} disabled={busy} onClick={() => void account.signOut()}>
         Sign out
       </button>
-      <SureButton className="h-9 text-sm text-danger" onYes={() => void account.remove()}>
+      <SureButton className="text-btn w-full justify-center text-danger" onYes={() => void account.remove()}>
         Delete my Saap Seedhi account
       </SureButton>
     </form>
@@ -194,7 +162,7 @@ function Ready({ account }: { account: Account }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col-reverse rounded-2xl border border-line bg-bg py-2">
+    <div className="flex flex-col-reverse rounded-2xl bg-bg py-2">
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="text-xl font-bold tabular-nums">{value}</dd>
     </div>
@@ -219,22 +187,10 @@ function NameAndColor({
         maxLength={16}
         placeholder="Your name"
         aria-label="Your account name"
-        className="rounded-xl bg-bg px-3 py-2 text-fg ring-1 ring-line outline-none"
+        className="field"
         onChange={(event) => onName(event.target.value)}
       />
-      <div className="flex justify-between px-1 py-1" role="group" aria-label="Your favorite color">
-        {SEATS.map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-label={option}
-            aria-pressed={option === seat}
-            className={`size-9 rounded-full ${option === seat ? "ring-2 ring-fg ring-offset-2 ring-offset-surface" : ""}`}
-            style={{ background: `var(--color-seat-${option})` }}
-            onClick={() => onSeat(option)}
-          />
-        ))}
-      </div>
+      <SeatDots value={seat} onPick={onSeat} />
     </>
   )
 }

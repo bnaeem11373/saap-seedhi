@@ -58,7 +58,7 @@ export function porchPoint(index: number, count: number): Point {
   return { x: left + step * index, y: 1006 }
 }
 
-export type Curve = { head: Point; tail: Point; c1: Point; c2: Point; d: string }
+export type SnakeCurve = { head: Point; tail: Point; d: string; angle: number; at: (t: number) => Point }
 
 function round(n: number) {
   return Math.round(n * 10) / 10
@@ -66,39 +66,39 @@ function round(n: number) {
 
 function clampPoint(p: Point): Point {
   return {
-    x: Math.min(978, Math.max(22, p.x)),
-    y: Math.min(978, Math.max(22, p.y)),
+    x: Math.min(964, Math.max(32, p.x)),
+    y: Math.min(964, Math.max(32, p.y)),
   }
 }
 
-export function linkCurve(link: Link): Curve {
+function cubic(a: Point, b: Point, c: Point, d: Point, t: number): Point {
+  const u = 1 - t
+  const mix = (k: "x" | "y") => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]
+  return { x: mix("x"), y: mix("y") }
+}
+
+/** An S-shaped body. The same curve draws the snake and carries a piece down it. */
+export function snakeCurve(link: Link): SnakeCurve {
   const head = squareCenter(link.start)
   const tail = squareCenter(link.end)
   const dx = tail.x - head.x
   const dy = tail.y - head.y
   const len = Math.hypot(dx, dy) || 1
-  const px = -dy / len
-  const py = dx / len
-  const bow = Math.min(Math.abs(link.bow), len * 0.42) * Math.sign(link.bow || 1)
-  const c1 = clampPoint({
-    x: head.x + dx * 0.34 + px * bow,
-    y: head.y + dy * 0.34 + py * bow,
-  })
-  const c2 = clampPoint({
-    x: head.x + dx * 0.68 - px * bow * 0.4,
-    y: head.y + dy * 0.68 - py * bow * 0.4,
-  })
-  const d = `M ${round(head.x)} ${round(head.y)} C ${round(c1.x)} ${round(c1.y)}, ${round(c2.x)} ${round(c2.y)}, ${round(tail.x)} ${round(tail.y)}`
-  return { head, tail, c1, c2, d }
-}
-
-export function cubicAt(curve: Curve, t: number): Point {
-  const u = 1 - t
-  const uu = u * u
-  const tt = t * t
+  const bow = link.bow * 1.5
+  const off = (t: number, side: number) =>
+    clampPoint({ x: head.x + dx * t - (dy / len) * bow * side, y: head.y + dy * t + (dx / len) * bow * side })
+  const middle = off(0.5, 0)
+  const c1 = off(0.18, 1.1)
+  const c2 = off(0.36, 1.1)
+  const c3 = { x: 2 * middle.x - c2.x, y: 2 * middle.y - c2.y }
+  const c4 = off(0.84, -0.9)
+  const at2 = (p: Point) => `${round(p.x)} ${round(p.y)}`
   return {
-    x: uu * u * curve.head.x + 3 * uu * t * curve.c1.x + 3 * u * tt * curve.c2.x + tt * t * curve.tail.x,
-    y: uu * u * curve.head.y + 3 * uu * t * curve.c1.y + 3 * u * tt * curve.c2.y + tt * t * curve.tail.y,
+    head,
+    tail,
+    d: `M ${at2(head)} C ${at2(c1)}, ${at2(c2)}, ${at2(middle)} C ${at2(c3)}, ${at2(c4)}, ${at2(tail)}`,
+    angle: round((Math.atan2(c1.y - head.y, c1.x - head.x) * 180) / Math.PI),
+    at: (t) => (t < 0.5 ? cubic(head, c1, c2, middle, t * 2) : cubic(middle, c3, c4, tail, t * 2 - 1)),
   }
 }
 
@@ -118,14 +118,14 @@ export function ladderDraw(link: Link): LadderDraw {
   const dx = b.x - a.x
   const dy = b.y - a.y
   const len = Math.hypot(dx, dy) || 1
-  const px = (-dy / len) * 13
-  const py = (dx / len) * 13
+  const px = (-dy / len) * 15
+  const py = (dx / len) * 15
   const rails: LadderDraw["rails"] = [
     { x1: a.x + px, y1: a.y + py, x2: b.x + px, y2: b.y + py },
     { x1: a.x - px, y1: a.y - py, x2: b.x - px, y2: b.y - py },
   ]
   const rungs: LadderDraw["rungs"] = []
-  const steps = Math.max(2, Math.round(len / 36))
+  const steps = Math.max(2, Math.round(len / 42))
   for (let i = 1; i < steps; i++) {
     const t = i / steps
     const x = a.x + dx * t

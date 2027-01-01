@@ -27,6 +27,8 @@ Wins, sound, and the exact-finish setting stay in the browser (`localStorage` ke
 
 ## Accounts
 
+There are three looks (Flip side, Garden, Block print), each in light and dark. A new player gets Garden and follows the phone's light or dark setting. Names and ids are in `src/game/themes.ts`, colors in `src/styles.css`, and splash art in `src/components/saap/Splash.tsx`.
+
 Signing in is optional. It uses Google through the same Supabase project as Safarpolis, but the accounts are separate: someone has a Saap Seedhi account only after they tap **Create account** here, which adds their row to `saap_profiles`. The name, color, theme, settings, games and wins are saved there.
 
 Supabase already sends players back to `https://bnaeem11373.github.io/saap-seedhi/` after Google. If the game moves to another web address, add that address in Supabase under Authentication > URL Configuration > Redirect URLs.
