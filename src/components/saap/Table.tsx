@@ -90,7 +90,7 @@ export function Table({ state, shake, die, action, selfId, left, right, quiet, r
         <div className="play-board">
           <Board players={state.players} active={active} mover={moverPoint(state)} shake={shake} champion={won} />
           <ReactionLayer shown={reactions} />
-          {won && player ? <WinPop seat={player.seat} /> : null}
+          {won && player ? <WinPop seat={player.seat} name={player.name} /> : null}
         </div>
         <section className="dock">
           <div className="dock-words">
