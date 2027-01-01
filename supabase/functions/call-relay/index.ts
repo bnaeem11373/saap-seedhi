@@ -1,8 +1,8 @@
 // Gives a player in an online room a short-lived pass for Cloudflare's call relay, so voice works on
 // networks that block phone-to-phone calls. The Cloudflare key stays here and never reaches a phone.
 //
-// Needs two secrets: CLOUDFLARE_TURN_KEY_ID and CLOUDFLARE_TURN_TOKEN. Until both are set it answers
-// with no servers, and the game keeps calling phone to phone.
+// The key is kept encrypted in Supabase's vault as saap_relay_key. Without one this answers with no
+// servers, and the game keeps calling phone to phone.
 
 const GAME = "https://bnaeem11373.github.io"
 const PASS_SECONDS = 6 * 60 * 60
@@ -36,16 +36,16 @@ async function callerMark(req: Request, secret: string): Promise<string> {
   return [...new Uint8Array(bytes).slice(0, 16)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
-/** Counts this request. False once the caller, or everyone together, has had enough passes today. */
-async function allowed(req: Request): Promise<boolean> {
+/** Runs one of the two database functions that only this server key may use. */
+async function ask(name: string, body: object = {}): Promise<unknown> {
   const key = serverKey()
-  const reply = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/saap_relay_allow`, {
+  const reply = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: { apikey: key, "Content-Type": "application/json", ...(key.startsWith("eyJ") ? { Authorization: `Bearer ${key}` } : {}) },
-    body: JSON.stringify({ who: await callerMark(req, key) }),
+    body: JSON.stringify(body),
   })
-  if (!reply.ok) throw new Error(`The daily count failed with ${reply.status}.`)
-  return (await reply.json()) === true
+  if (!reply.ok) throw new Error(`${name} failed with ${reply.status}.`)
+  return reply.json()
 }
 
 Deno.serve(async (req: Request) => {
@@ -53,15 +53,14 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers })
   if (req.method !== "POST") return answer(405)
 
-  const id = Deno.env.get("CLOUDFLARE_TURN_KEY_ID")?.trim()
-  const token = Deno.env.get("CLOUDFLARE_TURN_TOKEN")?.trim()
-  if (!id || !token) return answer(200)
-
   try {
-    if (!(await allowed(req))) return answer(429)
-    const reply = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(id)}/credentials/generate-ice-servers`, {
+    const key = (await ask("saap_relay_key")) as { id: string; token: string } | null
+    if (!key) return answer(200)
+    // False once this caller, or everyone together, has had enough passes today.
+    if ((await ask("saap_relay_allow", { who: await callerMark(req, serverKey()) })) !== true) return answer(429)
+    const reply = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(key.id)}/credentials/generate-ice-servers`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${key.token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ ttl: PASS_SECONDS }),
     })
     if (!reply.ok) throw new Error(`Cloudflare answered ${reply.status}.`)
