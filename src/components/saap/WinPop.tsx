@@ -76,6 +76,10 @@ export function WinPop({ seat, name }: { seat: Seat; name: string }) {
       <div className="win-rays" />
       <div className="win-fly" aria-hidden="true">
         <div className="win-coin">
+          <svg className="win-ears" viewBox="-50 -50 100 100">
+            <path d="M-46-10-45-56Q-44-62-38-60L-8-44zM46-10 45-56Q44-62 38-60L8-44z" fill="var(--win)" />
+            <path d="M-39-24-38-50-22-43zM39-24 38-50 22-43z" fill="var(--cat-nose)" />
+          </svg>
           <span className="win-face">{initial}</span>
           <span className="win-face win-face-back">{initial}</span>
         </div>

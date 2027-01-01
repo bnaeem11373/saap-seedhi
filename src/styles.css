@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Fallbacks for the moment before a look is applied. The six looks below set the real values. */
+/* Fallbacks for the moment before a look is applied. The looks below set the real values. */
 @theme {
   --color-bg: #e6ebd3;
   --color-surface: #f6f8ea;
@@ -124,6 +124,14 @@
   --flap-lt: #73838c;
   --flap: #475660;
   --art-shade: #171d22;
+}
+
+[data-look="ragdoll"] {
+  --font-sans: "Fredoka", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fredoka", ui-rounded, ui-sans-serif, sans-serif;
+  --display-weight: 600;
+  --round: 1.6rem;
+  --round-btn: 999px;
 }
 
 [data-look="garden"][data-mode="light"] {
@@ -280,6 +288,118 @@
   --cloth-line: #62709f;
   --cloth-red: #a4524a;
   --cloth-pale: #d8d5de;
+}
+
+[data-look="ragdoll"][data-mode="light"] {
+  color-scheme: light;
+  --color-bg: #f2e8dc;
+  --color-surface: #fffaf3;
+  --color-soft: #e4d5c3;
+  --color-fg: #3f3029;
+  --color-muted: #6b574a;
+  --color-line: #ecdfcf;
+  --color-primary: #3d6a99;
+  --color-on-primary: #ffffff;
+  --color-danger: #9c3d31;
+  --color-seat-gold: #3d6a99;
+  --color-seat-jade: #d3a347;
+  --color-seat-coral: #b0574d;
+  --color-seat-ivory: #5b8060;
+  --color-seat-violet: #80659c;
+  --color-seat-amber: #c87a3c;
+  --seat-ink: #ffffff;
+  --seat-ink-jade: #33261f;
+  --seat-ink-amber: #1f1813;
+  --b1: #f3f7fb;
+  --b2: #d3e0ed;
+  --b-num: #4f6076;
+  --b-goal: #ecc46c;
+  --b-goal-ink: #47350c;
+  --rail: #cda678;
+  --rope: #a87f52;
+  --rung: #dba49d;
+  --rung-edge: #b37770;
+  --snake-a: #7f93ad;
+  --snake-a-lt: #e3eaf2;
+  --snake-b: #d99562;
+  --snake-b-lt: #f6e3d2;
+  --snake-eye: #33261f;
+  --tongue: #b0574d;
+  --cat-fur: #fdf3e4;
+  --cat-line: #7b5b49;
+  --cat-edge: #ad8a73;
+  --cat-seal: #6f4f40;
+  --cat-blue: #8796ab;
+  --cat-flame: #e0a06c;
+  --cat-eye: #6db5ee;
+  --cat-glow: transparent;
+  --cat-shut: #3f3029;
+  --cat-nose: #eda7a0;
+  --sky-1: #bfdcf2;
+  --sky-2: #fbeccd;
+  --orb: #f6cf72;
+  --wall: #f7dfc9;
+  --wall-2: #f0d0b6;
+  --beam: #fff6df;
+  --frame: #fffaf3;
+  --basket: #c69a68;
+  --basket-2: #a67b4c;
+  --ground: #f2e8dc;
+}
+
+[data-look="ragdoll"][data-mode="dark"] {
+  color-scheme: dark;
+  --color-bg: #171d31;
+  --color-surface: #27304c;
+  --color-soft: #344061;
+  --color-fg: #f1e8dc;
+  --color-muted: #b9bfd2;
+  --color-line: #37436a;
+  --color-primary: #9cc6ee;
+  --color-on-primary: #14203a;
+  --color-danger: #eb9d92;
+  --color-seat-gold: #8fbbe6;
+  --color-seat-jade: #e0c074;
+  --color-seat-coral: #e0938a;
+  --color-seat-ivory: #97c29b;
+  --color-seat-violet: #bda4da;
+  --color-seat-amber: #e3a470;
+  --seat-ink: #141a2c;
+  --b1: #303b5d;
+  --b2: #252e4b;
+  --b-num: #b7c2dc;
+  --b-goal: #d9b766;
+  --b-goal-ink: #2a200a;
+  --rail: #a98a65;
+  --rope: #7f6547;
+  --rung: #b9827f;
+  --rung-edge: #80565a;
+  --snake-a: #93a8c6;
+  --snake-a-lt: #dfe7f2;
+  --snake-b: #dda27a;
+  --snake-b-lt: #f4e0d0;
+  --snake-eye: #141a2c;
+  --tongue: #e0938a;
+  --cat-fur: #efe3d3;
+  --cat-line: #3a2c2b;
+  --cat-edge: #957c6b;
+  --cat-seal: #6b4d41;
+  --cat-blue: #8492aa;
+  --cat-flame: #d9975f;
+  --cat-eye: #7cc8ff;
+  --cat-glow: rgb(124 200 255 / 0.22);
+  --cat-shut: #241b1b;
+  --cat-nose: #e39c97;
+  --sky-1: #1b2547;
+  --sky-2: #3f4f86;
+  --orb: #f3e8c6;
+  --wall: #2a3457;
+  --wall-2: #232c4b;
+  --beam: #8ea6dd;
+  --frame: #47557f;
+  --basket: #8f6d4c;
+  --basket-2: #6b4f36;
+  --ground: #171d31;
 }
 
 @layer base {
@@ -979,6 +1099,32 @@
   justify-content: center;
 }
 
+/* The cat is never cut off: the picture ends above the words, and its wall runs on past its edges. */
+.splash-ragdoll .splash-art {
+  height: calc(100% - 7.8rem - env(safe-area-inset-bottom, 0px));
+  overflow: visible;
+}
+
+.splash-ragdoll .splash-words {
+  white-space: nowrap;
+}
+
+.splash-ragdoll .splash-words h1 {
+  font-size: min(3.5rem, 14cqw);
+}
+
+.splash-ragdoll .splash-words p {
+  font-size: min(1.1rem, 5.8cqw);
+}
+
+[data-look="ragdoll"] .menu-top {
+  overflow: hidden;
+}
+
+[data-look="ragdoll"] .menu-art {
+  overflow: visible;
+}
+
 .splash-words .urdu {
   margin: 0;
   color: var(--color-danger);
@@ -1003,6 +1149,27 @@
 
 .stars circle:nth-child(even) {
   animation-delay: -0.9s;
+}
+
+.cat-tail {
+  transform-box: view-box;
+  transform-origin: 106px 650px;
+  animation: cat-tail 1.1s ease-in-out infinite alternate;
+}
+
+.bauble {
+  transform-box: view-box;
+  transform-origin: 368px 352px;
+  animation: cat-tail 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes cat-tail {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
 }
 
 .tongue {
@@ -1371,6 +1538,19 @@ button.score-dot::after {
   background: var(--pip, var(--color-fg));
 }
 
+/* Paw prints instead of dots. */
+[data-look="ragdoll"] .pip {
+  width: 92%;
+  height: 92%;
+  border-radius: 0;
+}
+
+[data-look="ragdoll"] .pip.on {
+  --paw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 19c6 0 12 6 12 11.5 0 4-3 6-6.5 5-3.5-1-7.5-1-11 0C11 36.5 8 34.5 8 30.5 8 25 14 19 20 19z'/%3E%3Cellipse cx='6' cy='18' rx='4.5' ry='6'/%3E%3Cellipse cx='15' cy='9' rx='4.8' ry='6.5'/%3E%3Cellipse cx='25' cy='9' rx='4.8' ry='6.5'/%3E%3Cellipse cx='34' cy='18' rx='4.5' ry='6'/%3E%3C/svg%3E");
+  -webkit-mask: var(--paw) center / contain no-repeat;
+  mask: var(--paw) center / contain no-repeat;
+}
+
 .die-flat.is-rolling {
   /* Two whole turns per roll, so it stops upright. */
   animation: die-spin 0.39s linear infinite;
@@ -1678,6 +1858,17 @@ button.score-dot::after {
   animation:
     win-spin 0.95s cubic-bezier(0.3, 0.4, 0.3, 1) 0.28s backwards,
     win-flip 5s ease-in-out 4s infinite;
+}
+
+.win-ears {
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+[data-look="ragdoll"] .win-ears {
+  display: block;
 }
 
 .win-face {

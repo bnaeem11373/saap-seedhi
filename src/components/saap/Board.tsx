@@ -1,5 +1,7 @@
 import { memo } from "react"
+import type { Look } from "@/game/themes"
 import { LINKS, cellSize, ladderDraw, porchPoint, snakeCurve, squareCenter, squareOrigin, type Point, type Seat } from "@/game/rules"
+import { CatTree, LongCatFaces, LongCats, PIECE_EARS } from "./Cats"
 
 const SEAT_OFFSET: Record<Seat, Point> = {
   gold: { x: -17, y: -15 },
@@ -22,6 +24,7 @@ type Props = {
   mover: { index: number; point: Point } | null
   shake: boolean
   champion?: boolean
+  look: Look
 }
 
 const SQUARES = Array.from({ length: 100 }, (_, i) => i + 1)
@@ -37,7 +40,7 @@ const DARK_SQUARES = SQUARES.filter((n) => {
   .join("")
 
 /** Everything that never moves, so a moving piece does not redraw it. */
-const Ground = memo(function Ground() {
+const Ground = memo(function Ground({ cats }: { cats: boolean }) {
   const goal = squareOrigin(100)
   const snakes = LINKS.filter((link) => link.kind === "snake")
   return (
@@ -46,6 +49,7 @@ const Ground = memo(function Ground() {
       <path d={DARK_SQUARES} fill="var(--b2)" />
       <rect x={goal.x} y={goal.y} width={CELL} height={CELL} fill="var(--b-goal)" />
       {LINKS.filter((link) => link.kind === "ladder").map((link) => {
+        if (cats) return <CatTree key={link.start} link={link} />
         const draw = ladderDraw(link)
         const line = (part: { x1: number; y1: number; x2: number; y2: number }) => `M${part.x1} ${part.y1}L${part.x2} ${part.y2}`
         return (
@@ -55,7 +59,7 @@ const Ground = memo(function Ground() {
           </g>
         )
       })}
-      {snakes.map((link, index) => {
+      {cats ? <LongCats /> : snakes.map((link, index) => {
         const { d } = snakeCurve(link)
         const tone = index % 2 ? "b" : "a"
         return (
@@ -80,7 +84,7 @@ const Ground = memo(function Ground() {
           )
         })}
       </g>
-      {snakes.map((link, index) => {
+      {cats ? <LongCatFaces /> : snakes.map((link, index) => {
         const { head, angle } = snakeCurve(link)
         return (
           <g key={link.start} transform={`translate(${head.x} ${head.y}) rotate(${angle})`}>
@@ -98,13 +102,13 @@ const Ground = memo(function Ground() {
   )
 })
 
-export function Board({ players, active, mover, shake, champion = false }: Props) {
+export function Board({ players, active, mover, shake, champion = false, look }: Props) {
   // Whoever's turn it is goes on top, so a shared square never hides them.
   const order = players.map((_, index) => index).sort((a, b) => Number(a === active) - Number(b === active))
   return (
     <div className={shake ? "board-frame board-shake" : "board-frame"}>
       <svg viewBox="14 14 968 1020" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Snakes and ladders board, squares 1 to 100">
-        <Ground />
+        <Ground cats={look === "ragdoll"} />
         {order.map((index) => {
           const player = players[index]!
           const moving = mover?.index === index
@@ -126,6 +130,9 @@ export function Board({ players, active, mover, shake, champion = false }: Props
             <g key={`${index}-${player.seat}`} className={won ? "winner-piece" : undefined}>
               {on && !won ? <circle className="piece-glow" cx={point.x} cy={point.y} r={radius + (porch ? 13 : 20)} fill={color} /> : null}
               {on ? <circle cx={point.x} cy={point.y} r={radius + 9} fill="none" stroke={color} strokeWidth="5" /> : null}
+              {look === "ragdoll" ? (
+                <path d={PIECE_EARS} transform={`translate(${point.x} ${point.y}) scale(${radius / 29})`} fill={color} stroke="var(--b1)" strokeWidth="5" strokeLinejoin="round" />
+              ) : null}
               <circle cx={point.x} cy={point.y} r={radius} fill={color} stroke="var(--b1)" strokeWidth="5" />
               <text
                 x={point.x}

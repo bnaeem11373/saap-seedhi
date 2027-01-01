@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Bot, Volume2, VolumeX } from "lucide-react"
 import type { GameState, Player } from "@/game/machine"
+import type { Look } from "@/game/themes"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { FitText } from "./fit"
@@ -11,6 +12,7 @@ import { WinPop } from "./WinPop"
 
 type Props = {
   state: GameState
+  look: Look
   shake: boolean
   die: { value: number; rollKey: number; waiting?: boolean }
   /** What the main button does now. Without onClick it only says what is happening. */
@@ -30,7 +32,7 @@ function news(state: GameState): string {
   return "First to 100 wins"
 }
 
-export function Table({ state, shake, die, action, selfId, left, right, quiet, reactions = [] }: Props) {
+export function Table({ state, look, shake, die, action, selfId, left, right, quiet, reactions = [] }: Props) {
   const won = state.phase.type === "won"
   const active = state.phase.type === "won" ? state.phase.who : state.current
   const player = state.players[active]
@@ -88,7 +90,7 @@ export function Table({ state, shake, die, action, selfId, left, right, quiet, r
           })}
         </ul>
         <div className="play-board">
-          <Board players={state.players} active={active} mover={moverPoint(state)} shake={shake} champion={won} />
+          <Board players={state.players} active={active} mover={moverPoint(state)} shake={shake} champion={won} look={look} />
           <ReactionLayer shown={reactions} />
           {won && player ? <WinPop seat={player.seat} name={player.name} /> : null}
         </div>

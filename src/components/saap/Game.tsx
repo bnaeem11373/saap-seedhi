@@ -232,10 +232,10 @@ export function SaapSeedhi() {
     playedRef.current = state.cues[state.cues.length - 1]?.id ?? playedRef.current
     for (const cue of fresh) {
       if (cue.kind === "note") continue
-      if (sound) playCue(cue.kind)
+      if (sound) playCue(cue.kind, look)
       if (cue.kind === "snake" || cue.kind === "win") buzz(cue.kind)
     }
-  }, [state.cues, sound])
+  }, [state.cues, sound, look])
 
   const snakeId = [...state.cues].reverse().find((cue) => cue.kind === "snake")?.id ?? 0
   useEffect(() => {
@@ -370,6 +370,7 @@ export function SaapSeedhi() {
   return (
     <Table
       state={state}
+      look={look}
       shake={shake}
       die={{ value: rolled.value, rollKey: rolled.id }}
       action={

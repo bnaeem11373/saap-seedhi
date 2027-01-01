@@ -43,7 +43,7 @@ Phones vibrate for the die and for each step on your own turn (`src/game/buzz.ts
 
 ## Accounts
 
-There are three looks (Flip side, Garden, Block print), each in light and dark. A new player gets Garden and follows the phone's light or dark setting. Names and ids are in `src/game/themes.ts`, colors in `src/styles.css`, and the splash and start screen art in `src/components/saap/Splash.tsx`. All three share one layout, so a look changes only colors, fonts, corners and art.
+There are four looks (Flip side, Garden, Block print, Ragdoll), each in light and dark. A new player gets Garden and follows the phone's light or dark setting. Names and ids are in `src/game/themes.ts`, colors in `src/styles.css`, and the splash and start screen art in `src/components/saap/Splash.tsx`. All four share one layout, so a look changes only colors, fonts, corners and art. Ragdoll also draws the snakes as long cats and the ladders as cat trees (`src/components/saap/Cats.tsx`), on the same squares, and has its own sounds in `src/game/audio.ts`.
 
 Signing in is optional. It uses Google through the same Supabase project as Safarpolis, but the accounts are separate: someone has a Saap Seedhi account only after they tap **Create account** here, which adds their row to `saap_profiles`. The name, username, color, theme, settings, games and wins are saved there. Games against only bots are not counted, and nor is a win by a bot.
 

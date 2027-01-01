@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from "react"
 import { ChevronRight, X } from "lucide-react"
 import { buzzKind, buzzOn, setBuzz } from "@/game/buzz"
 import { LOOKS, splitTheme, type Look, type Mode, type ThemeId } from "@/game/themes"
+import { CatFace } from "./Cats"
+import { fur, plume, trackFrom } from "./fur"
 import { useLook } from "./look"
 
 export function Switch({ label, note, on, onChange }: { label: string; note?: string; on: boolean; onChange: (on: boolean) => void }) {
@@ -38,6 +40,9 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     </div>
   )
 }
+
+const TILE_CAT = fur(trackFrom("M18 18C50-2 50 50 74 38", true), { half: 6.5, tuft: 3.5, step: 9 })
+const TILE_TAIL = fur(trackFrom("M74 38C84 36 92 30 93 17", true), { half: plume(6.5), tuft: 3.5, step: 8 })
 
 type PickerProps = { value: ThemeId; onChange: (id: ThemeId) => void }
 
@@ -77,9 +82,23 @@ export function LookSheet({ value, onChange, onClose, children }: PickerProps & 
               <svg viewBox="0 0 150 52" aria-hidden="true">
                 <path d="M0 0h26v26H0zM52 0h26v26H52zM104 0h26v26h-26zM26 26h26v26H26zM78 26h26v26H78zM130 26h26v26h-26z" fill="var(--b2)" />
                 <path d="M104 50 128 4M118 54 142 8M109 40l14 7M116 27l14 7M123 14l14 7" stroke="var(--rail)" strokeWidth="4" strokeLinecap="round" />
-                <path d="M18 14C50-2 50 50 88 32" stroke="var(--snake-a)" strokeWidth="11" strokeLinecap="round" fill="none" />
-                <ellipse cx="18" cy="15" rx="10" ry="8" fill="var(--snake-a)" />
-                <circle cx="15" cy="12" r="1.8" fill="var(--snake-eye)" />
+                {item.id === "ragdoll" ? (
+                  <>
+                    <g stroke="var(--cat-line)" strokeWidth="1.5" strokeLinejoin="round">
+                      <path d={TILE_TAIL} fill="var(--cat-seal)" />
+                      <path d={TILE_CAT} fill="var(--cat-fur)" />
+                    </g>
+                    <g transform="translate(22 24) scale(0.62)">
+                      <CatFace coat="seal" />
+                    </g>
+                  </>
+                ) : (
+                  <>
+                    <path d="M18 14C50-2 50 50 88 32" stroke="var(--snake-a)" strokeWidth="11" strokeLinecap="round" fill="none" />
+                    <ellipse cx="18" cy="15" rx="10" ry="8" fill="var(--snake-a)" />
+                    <circle cx="15" cy="12" r="1.8" fill="var(--snake-eye)" />
+                  </>
+                )}
               </svg>
               <span className="display block text-lg leading-tight">{item.name}</span>
               <span className="block text-sm text-muted">{tone === "light" ? "Light" : "Dark"}</span>

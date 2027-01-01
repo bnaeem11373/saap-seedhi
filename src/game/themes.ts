@@ -2,6 +2,7 @@ export const LOOKS = [
   { id: "flip", name: "Flip side" },
   { id: "garden", name: "Garden" },
   { id: "print", name: "Block print" },
+  { id: "ragdoll", name: "Ragdoll" },
 ] as const
 
 export type Look = (typeof LOOKS)[number]["id"]

@@ -1,4 +1,5 @@
 import type { Look } from "@/game/themes"
+import { fur, hairs, trackFrom } from "./fur"
 
 /** When the picture has finished moving. */
 const SCENE_SECONDS = 2.1
@@ -127,7 +128,53 @@ function print(svg: SVGSVGElement): Draw {
   }
 }
 
-const SCENES: Record<Look, (svg: SVGSVGElement) => Draw> = { flip, garden, print }
+const LONG_CAT = trackFrom("M132 640C210 640 268 606 262 540S98 470 92 388S214 300 212 214")
+
+/** The splash cat's coat when it has stretched this far out of its basket. */
+export function splashFur(drawn = LONG_CAT.length) {
+  const coat = { to: drawn, half: 38, tuft: 15, step: 36 }
+  return {
+    body: fur(LONG_CAT, coat),
+    saddle: fur(LONG_CAT, { ...coat, from: drawn * 0.24, to: drawn * 0.76, half: 13, tuft: 12 }),
+    hairs: hairs(LONG_CAT, { ...coat, tuft: 11, step: 25 }),
+  }
+}
+
+/** Asleep in the basket, then awake and growing longer and longer. */
+function ragdoll(svg: SVGSVGElement): Draw {
+  const orb = part(svg, "orb")
+  const tree = part(svg, "tree")
+  const body = part(svg, "cat-body")
+  const saddle = part(svg, "cat-saddle")
+  const strands = part(svg, "cat-hairs")
+  const front = part(svg, "cat-front")
+  const awake = part(svg, "eyes-open")
+  const asleep = part(svg, "eyes-shut")
+  const snore = part(svg, "zzz")
+  const { length } = LONG_CAT
+  const curled = 58 / length
+  return (t) => {
+    orb.setAttribute("transform", `translate(0 ${190 * (1 - easeOut(during(t, 0, 1.2)))})`)
+    tree.setAttribute("transform", `translate(0 ${560 * (1 - overshoot(during(t, 0, 0.6)))})`)
+    const waking = t < 0.72
+    awake.setAttribute("visibility", waking ? "hidden" : "visible")
+    asleep.setAttribute("visibility", waking ? "visible" : "hidden")
+    snore.setAttribute("visibility", waking ? "visible" : "hidden")
+    ;[...snore.children].forEach((z, i) => z.setAttribute("opacity", t > 0.12 + i * 0.16 ? "1" : "0"))
+    const p = easeInOut(during(t, 0.85, 2.05))
+    const drawn = length * (curled + (1 - curled) * p)
+    const coat = splashFur(drawn)
+    body.setAttribute("d", coat.body)
+    saddle.setAttribute("d", coat.saddle)
+    strands.setAttribute("d", coat.hairs)
+    const at = LONG_CAT.at(drawn)
+    const breath = waking ? Math.sin(t * 7) * 2 : 0
+    const tilt = Math.sin(p * Math.PI * 2) * 13 + (1 - p) * (waking ? 9 : 0)
+    front.setAttribute("transform", `translate(${at.x.toFixed(1)} ${(at.y - 26 * (1 - p) + breath).toFixed(1)}) rotate(${tilt.toFixed(1)})`)
+  }
+}
+
+const SCENES: Record<Look, (svg: SVGSVGElement) => Draw> = { flip, garden, print, ragdoll }
 
 /** Plays the scene once. The drawing itself is the last frame, so it is right even if this never runs. */
 export function playSplash(svg: SVGSVGElement, look: Look): () => void {

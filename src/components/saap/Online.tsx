@@ -19,7 +19,7 @@ import {
 import type { Seat } from "@/game/rules"
 import { hostPeerId } from "@/lib/multiplayer/peer-room"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
-import type { ThemeId } from "@/game/themes"
+import { splitTheme, type ThemeId } from "@/game/themes"
 import { resultFor } from "@/lib/account/profile"
 import { useFinishedGame } from "./finished"
 import { inviteAddress } from "./invite"
@@ -183,6 +183,7 @@ function Match({
   const seenRef = useRef(0)
   const heardRef = useRef(new Set<number>())
   const soundRef = useRef(true)
+  const lookRef = useRef(splitTheme(theme).look)
   const [netRoll, setNetRoll] = useState({ id: 0, value: 1 })
   const [asked, setAsked] = useState<string | null>(null)
   const reactions = useReactions()
@@ -203,12 +204,13 @@ function Match({
 
   stateRef.current = state
   soundRef.current = sound
+  lookRef.current = splitTheme(theme).look
 
   const hear = (cue: { id: number; kind: string }) => {
     if (heardRef.current.has(cue.id)) return
     heardRef.current.add(cue.id)
     if (soundRef.current && (cue.kind === "dice" || cue.kind === "snake" || cue.kind === "ladder" || cue.kind === "win" || cue.kind === "bust")) {
-      playCue(cue.kind)
+      playCue(cue.kind, lookRef.current)
     }
     if (cue.kind === "snake" || cue.kind === "win") buzz(cue.kind)
   }
@@ -576,6 +578,7 @@ function Match({
   return (
     <Table
       state={state}
+      look={splitTheme(theme).look}
       shake={shake}
       selfId={net.selfId}
       die={{ value: rolled.value, rollKey: rolled.id, waiting: asking }}

@@ -92,7 +92,7 @@ export function drawConfetti(ctx: CanvasRenderingContext2D, spot: Spot, t: numbe
   }
 }
 
-/** About one unit across: leaves and flowers, game pieces, or block print stamps. */
+/** About one unit across: leaves and flowers, game pieces, block print stamps, or paws, fish and yarn. */
 function shape(ctx: CanvasRenderingContext2D, look: string, kind: number) {
   const dot = (x: number, y: number, r: number) => {
     ctx.moveTo(x + r, y)
@@ -108,6 +108,33 @@ function shape(ctx: CanvasRenderingContext2D, look: string, kind: number) {
       for (let i = 0; i < 5; i++) dot(Math.cos(i * 1.2566) * 0.33, Math.sin(i * 1.2566) * 0.33, 0.27)
     }
     ctx.fill()
+    return
+  }
+  if (look === "ragdoll") {
+    if (kind === 0) {
+      ctx.ellipse(0, 0.22, 0.42, 0.33, 0, 0, Math.PI * 2)
+      for (const [x, y] of [[-0.5, -0.12], [-0.19, -0.42], [0.19, -0.42], [0.5, -0.12]] as const) dot(x, y, 0.17)
+      ctx.fill()
+    } else if (kind === 1) {
+      ctx.moveTo(-0.7, 0)
+      ctx.quadraticCurveTo(-0.15, -0.6, 0.35, 0)
+      ctx.lineTo(0.78, -0.36)
+      ctx.lineTo(0.78, 0.36)
+      ctx.lineTo(0.35, 0)
+      ctx.quadraticCurveTo(-0.15, 0.6, -0.7, 0)
+      ctx.fill()
+    } else {
+      dot(0, 0, 0.5)
+      ctx.fill()
+      ctx.beginPath()
+      for (const r of [0.16, 0.32]) {
+        ctx.moveTo(r, -0.42)
+        ctx.quadraticCurveTo(-r, 0, r, 0.42)
+      }
+      ctx.lineWidth = 0.08
+      ctx.strokeStyle = "rgb(255 255 255 / 0.65)"
+      ctx.stroke()
+    }
     return
   }
   if (look === "print") {

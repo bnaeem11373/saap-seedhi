@@ -1,8 +1,16 @@
 import { useLayoutEffect, useRef } from "react"
 import type { Look, Mode } from "@/game/themes"
-import { playSplash } from "./splash-motion"
+import { CatFace } from "./Cats"
+import { fur, hairs, plume, trackFrom } from "./fur"
+import { playSplash, splashFur } from "./splash-motion"
 
 const TAU = Math.PI * 2
+
+const TAGLINES = {
+  flip: "From the back of the Ludo board",
+  garden: "Climb slow. Watch the grass.",
+  ragdoll: "Climb high. Flop back down.",
+}
 
 export function Splash({ look, mode, onSkip }: { look: Look; mode: Mode; onSkip: () => void }) {
   const stageRef = useRef<HTMLDivElement>(null)
@@ -13,7 +21,7 @@ export function Splash({ look, mode, onSkip }: { look: Look; mode: Mode; onSkip:
   return (
     <main className={`splash splash-${look}`} aria-busy="true" aria-live="polite" onClick={onSkip}>
       <div ref={stageRef} className="splash-stage">
-        {look === "flip" ? <FlipArt /> : look === "garden" ? <GardenArt mode={mode} /> : <PrintArt />}
+        {look === "flip" ? <FlipArt /> : look === "garden" ? <GardenArt mode={mode} /> : look === "print" ? <PrintArt /> : <RagdollArt mode={mode} />}
         <div className="splash-words">
           <h1>Saap Seedhi</h1>
           {look === "print" ? (
@@ -21,7 +29,7 @@ export function Splash({ look, mode, onSkip }: { look: Look; mode: Mode; onSkip:
               سانپ سیڑھی
             </p>
           ) : (
-            <p>{look === "flip" ? "From the back of the Ludo board" : "Climb slow. Watch the grass."}</p>
+            <p>{TAGLINES[look]}</p>
           )}
         </div>
       </div>
@@ -326,7 +334,142 @@ function PrintHeader() {
   )
 }
 
+/** A window with a deep sill, and the light it throws. */
+function CatWindow({ x, y, w, h, mode, id }: { x: number; y: number; w: number; h: number; mode: Mode; id: string }) {
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="var(--sky-1)" />
+          <stop offset="1" stopColor="var(--sky-2)" />
+        </linearGradient>
+        <clipPath id={`${id}-glass`}>
+          <rect x={x} y={y} width={w} height={h} rx="22" />
+        </clipPath>
+      </defs>
+      <rect x={x - 13} y={y - 13} width={w + 26} height={h + 26} rx="34" fill="var(--frame)" />
+      <g clipPath={`url(#${id}-glass)`}>
+        <rect x={x} y={y} width={w} height={h} fill={`url(#${id}-sky)`} />
+        {mode === "dark" ? (
+          <g className="stars" fill="var(--orb)">
+            {[[0.14, 0.2, 2.5], [0.5, 0.1, 2.2], [0.62, 0.42, 2], [0.88, 0.16, 2.8], [0.2, 0.62, 2], [0.8, 0.66, 2.2]].map(([a, b, r]) => (
+              <circle key={a} cx={x + a! * w} cy={y + b! * h} r={r} />
+            ))}
+          </g>
+        ) : (
+          <path
+            d={`M${x + w * 0.1} ${y + h * 0.78}a16 16 0 0 1 20-20a24 24 0 0 1 44-2a18 18 0 0 1 22 22z`}
+            fill="var(--frame)"
+            opacity="0.85"
+          />
+        )}
+        <g data-part="orb">
+          <Orb x={x + w * 0.3} y={y + h * 0.34} r={h * 0.13 + 10} mode={mode} />
+        </g>
+      </g>
+      <path d={`M${x + w / 2} ${y}v${h}M${x} ${y + h * 0.55}h${w}`} stroke="var(--frame)" strokeWidth="9" />
+      <rect x={x - 26} y={y + h + 8} width={w + 52} height="18" rx="9" fill="var(--frame)" />
+    </>
+  )
+}
+
+/** Wallpaper far past the picture on every side, for screens of any shape. */
+const STRIPES = Array.from({ length: 27 }, (_, i) => `M${(i - 11) * 78} -700V700`).join("")
+
+function Wallpaper() {
+  return (
+    <>
+      <rect x="-900" y="-700" width="2200" height="1400" fill="var(--wall)" />
+      <path d={STRIPES} stroke="var(--wall-2)" strokeWidth="22" />
+    </>
+  )
+}
+
+const LONG_CAT_FUR = splashFur()
+const SPLASH_TAIL = fur(trackFrom("M110 652C44 656 20 620 38 572", true), { half: plume(24), tuft: 13, step: 25 })
+
+/** Always shown whole, standing just above the words. */
+function RagdollArt({ mode }: { mode: Mode }) {
+  return (
+    <svg className="splash-art" viewBox="0 0 390 722" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <Wallpaper />
+      <CatWindow x={46} y={74} w={298} h={268} mode={mode} id="splash-window" />
+      <path d="M46 368H344L430 700H-10z" fill="var(--beam)" opacity={mode === "light" ? 0.5 : 0.12} />
+      <g data-part="tree">
+        <path d="M322 790V186" stroke="var(--rail)" strokeWidth="30" />
+        <path d="M322 790V186" stroke="var(--rope)" strokeWidth="30" strokeDasharray="4 9" />
+        {[[262, 178, 124], [284, 330, 110], [258, 482, 124]].map(([x, y, w]) => (
+          <g key={y}>
+            <rect x={x} y={y! + 9} width={w} height="22" rx="11" fill="var(--rung-edge)" />
+            <rect x={x} y={y} width={w} height="22" rx="11" fill="var(--rung)" />
+          </g>
+        ))}
+        <path d="M368 352v44" stroke="var(--rope)" strokeWidth="3" />
+        <circle className="bauble" cx="368" cy="404" r="13" fill="var(--color-seat-coral)" />
+      </g>
+      <path d="M-900 690H0C110 676 280 676 390 690H1300V1400H-900z" fill="var(--ground)" />
+      <g stroke="var(--cat-line)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+        <path className="cat-tail" d={SPLASH_TAIL} fill="var(--cat-seal)" />
+        <path data-part="cat-body" d={LONG_CAT_FUR.body} fill="var(--cat-fur)" stroke="var(--cat-edge)" />
+        <path data-part="cat-saddle" d={LONG_CAT_FUR.saddle} fill="var(--cat-seal)" stroke="none" opacity="0.3" />
+        <path data-part="cat-hairs" d={LONG_CAT_FUR.hairs} fill="none" stroke="var(--cat-edge)" strokeWidth="2.8" opacity="0.65" />
+      </g>
+      <path d="M34 636H240Q236 716 202 716H72Q38 716 34 636z" fill="var(--basket)" />
+      <path d="M44 660H230M50 682H224M62 702H212" stroke="var(--basket-2)" strokeWidth="5" strokeDasharray="15 8" strokeLinecap="round" />
+      <rect x="24" y="626" width="226" height="20" rx="10" fill="var(--basket-2)" />
+      <g data-part="cat-front" transform="translate(212 214)">
+        {[-1, 1].map((side) => (
+          <g key={side} transform={`translate(${side * 40} 58) rotate(${side * -24})`}>
+            <ellipse rx="16" ry="25" fill="var(--cat-fur)" stroke="var(--cat-line)" strokeWidth="3.5" />
+            <path d="M-5 14v8M5 14v8" stroke="var(--cat-line)" strokeWidth="2.5" strokeLinecap="round" />
+          </g>
+        ))}
+        <g transform="scale(2.05)">
+          <CatFace coat="seal" eyes="both" />
+        </g>
+      </g>
+      <g data-part="zzz" visibility="hidden" fill="var(--color-fg)" fontFamily="var(--font-display)" fontWeight="600">
+        <text x="186" y="520" fontSize="26">z</text>
+        <text x="202" y="488" fontSize="34">z</text>
+        <text x="224" y="446" fontSize="44">z</text>
+      </g>
+    </svg>
+  )
+}
+
+const LOUNGER = trackFrom("M64 274C130 292 178 262 222 272S300 268 306 214")
+const LOUNGER_COAT = { half: 23, tuft: 9, step: 23 }
+const LOUNGER_FUR = {
+  tail: fur(trackFrom("M74 278C30 284 14 254 32 218", true), { half: plume(16), tuft: 9, step: 17 }),
+  body: fur(LOUNGER, LOUNGER_COAT),
+  saddle: fur(trackFrom("M104 266C150 268 180 250 218 256"), { half: 7, tuft: 7, step: 20 }),
+  hairs: hairs(LOUNGER, { ...LOUNGER_COAT, from: 20, tuft: 7, step: 17 }),
+}
+
+/** The same room for the top of the start screen. The cat always fits; the window shows where there is room. */
+function RagdollHeader({ mode }: { mode: Mode }) {
+  return (
+    <svg className="menu-art" viewBox="0 146 390 184" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <Wallpaper />
+      <CatWindow x={84} y={60} w={222} h={150} mode={mode} id="menu-window" />
+      <path d="M-900 292H0C110 282 280 282 390 292H1300V700H-900z" fill="var(--ground)" />
+      <g stroke="var(--cat-line)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <path d={LOUNGER_FUR.tail} fill="var(--cat-seal)" />
+        <path d={LOUNGER_FUR.body} fill="var(--cat-fur)" stroke="var(--cat-edge)" />
+        <path d={LOUNGER_FUR.saddle} fill="var(--cat-seal)" stroke="none" opacity="0.3" />
+        <path d={LOUNGER_FUR.hairs} fill="none" stroke="var(--cat-edge)" strokeWidth="2.2" opacity="0.65" />
+      </g>
+      {[84, 116, 282, 318].map((x) => (
+        <ellipse key={x} cx={x} cy="297" rx="17" ry="9.5" fill="var(--cat-fur)" stroke="var(--cat-line)" strokeWidth="3" />
+      ))}
+      <g transform="translate(306 206) scale(1.3)">
+        <CatFace coat="seal" />
+      </g>
+    </svg>
+  )
+}
+
 /** The picture at the top of the start screen. */
 export function MenuArt({ look, mode }: { look: Look; mode: Mode }) {
-  return look === "flip" ? <FlipHeader /> : look === "garden" ? <GardenHeader mode={mode} /> : <PrintHeader />
+  return look === "flip" ? <FlipHeader /> : look === "garden" ? <GardenHeader mode={mode} /> : look === "print" ? <PrintHeader /> : <RagdollHeader mode={mode} />
 }
