@@ -355,7 +355,7 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
 function Who({ friend, note }: { friend: { name: string; handle: string }; note?: string }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate font-semibold">{friend.name}</span>
+      <span className="block font-semibold [overflow-wrap:anywhere]">{friend.name}</span>
       <span className="block truncate text-sm text-muted">{note ?? `@${friend.handle}`}</span>
     </span>
   )

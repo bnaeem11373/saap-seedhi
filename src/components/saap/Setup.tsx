@@ -6,6 +6,7 @@ import { SEATS, type Seat } from "@/game/rules"
 import type { Look, Mode, ThemeId } from "@/game/themes"
 import { seatFirst, type Profile } from "@/lib/account/profile"
 import { InstallButton } from "./InstallButton"
+import { NameInput } from "./fit"
 import { LookSheet, Switch } from "./LookPicker"
 import { MenuArt } from "./Splash"
 
@@ -61,13 +62,8 @@ export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, nav,
       {shown.map((player, index) => (
         <li key={index} className="player-row">
           <ColorDot seat={player.seat} onPick={(seat) => recolor(index, seat)} />
-          <input
-            value={player.name}
-            maxLength={16}
-            aria-label={`Player ${index + 1} name`}
-            onChange={(event) => edit(index, { name: event.target.value })}
-          />
-          {winsFor(player.name) ? <span className="text-sm text-muted">{winsFor(player.name)} won</span> : null}
+          <NameInput value={player.name} label={`Player ${index + 1} name`} onChange={(name) => edit(index, { name })} />
+          {winsFor(player.name) ? <span className="whitespace-nowrap text-sm text-muted max-[24rem]:hidden">{winsFor(player.name)} won</span> : null}
           <KindButton player={player} onChange={(kind) => edit(index, { kind })} />
           <button type="button" className="row-x" aria-label={`Remove ${player.name}`} disabled={count <= 2} onClick={() => remove(index)}>
             <X size={17} />

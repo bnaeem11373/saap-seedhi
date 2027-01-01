@@ -1,4 +1,5 @@
 import type { GameState, Player } from "../../game/machine.ts"
+import { capName } from "../../game/names.ts"
 import { SEATS, type Seat } from "../../game/rules.ts"
 import { toTheme, type ThemeId } from "../../game/themes.ts"
 
@@ -19,7 +20,7 @@ export type ProfileEdit = Partial<Pick<Profile, "name" | "handle" | "seat" | "th
 export const PROFILE_COLUMNS = "name, handle, seat, theme, sound, exact, games, wins"
 
 export function cleanName(raw: string): string {
-  return raw.trim().slice(0, 16).trim()
+  return capName(raw)
 }
 
 /** What a typed username becomes: small letters, numbers, dots and underscores. */

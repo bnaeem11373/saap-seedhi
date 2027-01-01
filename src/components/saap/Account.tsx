@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { NAME_MAX } from "@/game/names"
 import type { Seat } from "@/game/rules"
 import type { ThemeId } from "@/game/themes"
 import type { Account } from "@/lib/account/use-account"
@@ -121,7 +122,7 @@ export function NameFields({
     <>
       <label className="flex flex-col gap-1.5">
         <span className="font-semibold">Name</span>
-        <input value={name} maxLength={16} className="field" onChange={(event) => onName(event.target.value)} />
+        <input value={name} maxLength={NAME_MAX} className="field" onChange={(event) => onName(event.target.value)} />
       </label>
       <label className="flex flex-col gap-1.5">
         <span className="font-semibold">Username</span>

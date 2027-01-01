@@ -1,8 +1,11 @@
 import type { ReactNode } from "react"
+import { Bot, Volume2, VolumeX } from "lucide-react"
 import type { GameState, Player } from "@/game/machine"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
+import { FitText } from "./fit"
 import { moverPoint } from "./motion"
+import { ReactionLayer, type Shown } from "./Reactions"
 import { WinPop } from "./WinPop"
 
 type Props = {
@@ -14,9 +17,9 @@ type Props = {
   selfId?: string
   left: ReactNode
   right: ReactNode
-  extra?: (player: Player) => ReactNode
-  /** Drawn over the board. */
-  overlay?: ReactNode
+  /** Whose voice is off on this phone. With this, tapping a player's dot turns their voice off or on. */
+  quiet?: { ids: string[]; toggle: (id: string) => void }
+  reactions?: Shown[]
 }
 
 /** The latest thing that happened, such as "Ali climbs to 64". */
@@ -26,13 +29,14 @@ function news(state: GameState): string {
   return "First to 100 wins"
 }
 
-export function Table({ state, shake, die, action, selfId, left, right, extra, overlay }: Props) {
+export function Table({ state, shake, die, action, selfId, left, right, quiet, reactions = [] }: Props) {
   const won = state.phase.type === "won"
   const active = state.phase.type === "won" ? state.phase.who : state.current
   const player = state.players[active]
   const mine = selfId !== undefined && player?.id === selfId
   const title = won ? `${player?.name ?? "Winner"} wins` : mine ? "Your turn" : `${player?.name ?? "Player"}’s turn`
   const dice = <Dice value={die.value} rollKey={die.rollKey} waiting={Boolean(die.waiting)} live={state.phase.type === "rolling"} />
+  const label = (item: Player) => (item.id !== undefined && item.id === selfId ? "You" : item.name)
   const tapDie = !(won && action.onClick)
 
   return (
@@ -47,34 +51,46 @@ export function Table({ state, shake, die, action, selfId, left, right, extra, o
         <div className="tools">{right}</div>
       </header>
       <div className="play">
-        <ul className="scores" data-count={state.players.length}>
-          {state.players.map((item, index) => (
-            <li
-              key={item.id ?? `${item.seat}-${index}`}
-              data-on={index === active ? "true" : undefined}
-              style={{ ["--seat" as string]: `var(--color-seat-${item.seat})` }}
-            >
-              <span className="score-name">
-                <span className="score-dot" />
-                <span className="truncate">{item.id !== undefined && item.id === selfId ? "You" : item.name}</span>
-                {item.kind === "house" && !/^bot/i.test(item.name) ? <span className="text-sm font-normal text-muted">Bot</span> : null}
-                {extra?.(item)}
-              </span>
-              <span className="score-track" aria-hidden="true">
-                <span style={{ width: `${item.pos}%` }} />
-              </span>
-              <span className="score-pos">{item.pos === 0 ? (state.players.length > 3 ? "–" : "Start") : item.pos}</span>
-            </li>
-          ))}
+        <ul
+          className="scores"
+          data-count={state.players.length}
+          style={{ ["--letters" as string]: Math.max(...state.players.map((item) => label(item).length)) }}
+        >
+          {state.players.map((item, index) => {
+            const reaction = item.id === undefined ? undefined : reactions.filter((one) => one.by === item.id).at(-1)
+            return (
+              <li
+                key={item.id ?? `${item.seat}-${index}`}
+                data-on={index === active ? "true" : undefined}
+                style={{ ["--seat" as string]: `var(--color-seat-${item.seat})`, ["--seat-on" as string]: `var(--seat-ink-${item.seat}, var(--seat-ink))` }}
+              >
+                <span className="score-name">
+                  <Dot player={item} self={item.id !== undefined && item.id === selfId} quiet={quiet} />
+                  {reaction ? (
+                    <span key={reaction.id} className="score-react" role="status">
+                      {reaction.emoji}
+                    </span>
+                  ) : null}
+                  <FitText text={label(item)} />
+                </span>
+                <span className="score-track" aria-hidden="true">
+                  <span style={{ width: `${item.pos}%` }} />
+                </span>
+                <span className="score-pos">{item.pos === 0 ? (state.players.length > 3 ? "–" : "Start") : item.pos}</span>
+              </li>
+            )
+          })}
         </ul>
         <div className="play-board">
           <Board players={state.players} active={active} mover={moverPoint(state)} shake={shake} champion={won} />
-          {overlay}
-          {won && player ? <WinPop name={player.name} seat={player.seat} /> : null}
+          <ReactionLayer shown={reactions} />
+          {won && player ? <WinPop seat={player.seat} /> : null}
         </div>
         <section className="dock">
           <div className="dock-words">
-            <h1 className="turn-name">{title}</h1>
+            <h1 className="turn-name">
+              <FitText text={title} lines={2} />
+            </h1>
             <p aria-live="polite">{news(state)}</p>
           </div>
           <div className="dock-act">
@@ -98,5 +114,29 @@ export function Table({ state, shake, die, action, selfId, left, right, extra, o
         </section>
       </div>
     </main>
+  )
+}
+
+function Dot({ player, self, quiet }: { player: Player; self: boolean; quiet: Props["quiet"] }) {
+  const { id } = player
+  if (player.kind === "house") {
+    return (
+      <span className="score-dot" role="img" aria-label="Bot">
+        <Bot size={15} />
+      </span>
+    )
+  }
+  if (!quiet || !id || self) return <span className="score-dot" />
+  const muted = quiet.ids.includes(id)
+  return (
+    <button
+      type="button"
+      className="score-dot"
+      aria-pressed={muted}
+      aria-label={muted ? `Hear ${player.name} again` : `Mute ${player.name} on your phone`}
+      onClick={() => quiet.toggle(id)}
+    >
+      {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+    </button>
   )
 }

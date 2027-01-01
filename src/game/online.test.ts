@@ -171,3 +171,16 @@ describe("reactions", () => {
     assert.equal(parseWire({ t: "react", emoji: "🐍" }), null)
   })
 })
+
+describe("names", () => {
+  it("keeps every name to 15 letters, also when two players share one", () => {
+    const long = "Christopherson Junior"
+    const players = playersFromPeers({ id: "a", name: long }, [{ id: "b", name: long }])
+    const started = reducer(initialState(), { type: "start", players, exact: true })
+    assert.deepEqual(
+      started.players.map((player) => player.name),
+      ["Christopherson", "Christopherso 2"],
+    )
+    assert.ok(started.players.every((player) => player.name.length <= 15))
+  })
+})

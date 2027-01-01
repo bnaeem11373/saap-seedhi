@@ -1,4 +1,5 @@
-export function WinPop({ name, seat }: { name: string; seat: string }) {
+/** The winner's name is below the board, next to their color. */
+export function WinPop({ seat }: { seat: string }) {
   return (
     <div className="win-pop" role="status" style={{ ["--win" as string]: `var(--color-seat-${seat})` }}>
       <svg className="win-snakes" viewBox="0 0 400 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -19,8 +20,7 @@ export function WinPop({ name, seat }: { name: string; seat: string }) {
         </g>
       </svg>
       <div className="win-card">
-        <p className="kicker">Winner</p>
-        <p className="win-name">{name}</p>
+        <p className="win-name">Winner!</p>
       </div>
     </div>
   )

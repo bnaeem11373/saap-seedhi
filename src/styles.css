@@ -425,7 +425,18 @@
   display: none;
 }
 
+.room-top {
+  display: flex;
+  flex-direction: column;
+}
+
+.room-code {
+  font-size: 3.4rem;
+  letter-spacing: 0.12em;
+}
+
 .btn-invite {
+  margin-top: 1rem;
   gap: 0.6rem;
   background: var(--color-surface);
   color: var(--color-fg);
@@ -511,13 +522,12 @@
 }
 
 .player-row input {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   height: 2.75rem;
-  font-size: 1.15rem;
+  font-size: 1em;
   font-weight: 600;
   background: none;
-  text-overflow: ellipsis;
 }
 
 .color-btn {
@@ -1123,7 +1133,9 @@
 }
 
 .score-name {
-  flex: 0 1 7rem;
+  /* As wide as the longest name needs. The line beside it gives up the room. */
+  flex: 0 1 calc(2rem + var(--letters, 8) * 0.6em);
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -1131,11 +1143,47 @@
 }
 
 .score-dot {
+  position: relative;
+  display: grid;
   flex: none;
-  width: 1rem;
-  height: 1rem;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
   border-radius: 999px;
   background: var(--seat);
+  color: var(--seat-on);
+}
+
+button.score-dot::after {
+  content: "";
+  position: absolute;
+  inset: -0.25rem -0.4rem;
+}
+
+.score-dot[aria-pressed="true"] {
+  background: var(--color-soft);
+  color: var(--color-fg);
+  box-shadow: inset 0 0 0 2px var(--seat);
+}
+
+/* Names that shrink a little instead of being cut off */
+
+.fit {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.fit > span {
+  display: block;
+  line-height: 1.15;
+}
+
+.fit-input {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  font-size: 1.15rem;
 }
 
 .score-pos {
@@ -1182,14 +1230,21 @@
   font-size: 0.94rem;
 }
 
-@media (max-width: 420px) {
-  .scores:is([data-count="5"], [data-count="6"]) .score-dot {
-    width: 0.75rem;
-    height: 0.75rem;
-  }
-  .scores:is([data-count="5"], [data-count="6"]) .score-name {
-    gap: 0.3rem;
-  }
+.scores:is([data-count="4"], [data-count="5"], [data-count="6"]) {
+  column-gap: 0.9rem;
+  padding-inline: 0.9rem;
+}
+
+.scores:is([data-count="4"], [data-count="5"], [data-count="6"]) li {
+  gap: 0.25rem;
+}
+
+.scores:is([data-count="4"], [data-count="5"], [data-count="6"]) .score-pos {
+  min-width: 1.6rem;
+}
+
+.scores:is([data-count="4"], [data-count="5"], [data-count="6"]) .score-name {
+  gap: 0.35rem;
 }
 
 .dock {
@@ -1209,16 +1264,12 @@
 }
 
 .dock-words p {
+  overflow-wrap: anywhere;
   color: var(--color-muted);
   min-height: 1.35em;
 }
 
 .turn-name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
   font-size: 2rem;
   color: color-mix(in srgb, var(--turn) 50%, var(--color-fg));
 }
@@ -1369,28 +1420,28 @@
 .react-pop {
   position: absolute;
   bottom: 12%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  font-size: 3.4rem;
+  line-height: 1.1;
   animation: react-rise 2.6s ease-out both;
 }
 
-.react-emoji {
-  font-size: 3.4rem;
-  line-height: 1.1;
+/* Sits on the sender's dot, so their name stays put. */
+.score-react {
+  position: absolute;
+  z-index: 1;
+  left: -0.25rem;
+  width: 2rem;
+  font-size: 1.7rem;
+  line-height: 1;
+  text-align: center;
+  pointer-events: none;
+  animation: react-badge 0.35s cubic-bezier(0.16, 1.4, 0.4, 1) both;
 }
 
-.react-name {
-  max-width: 7rem;
-  padding: 0.1rem 0.6rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--color-surface);
-  box-shadow: 0 0 0 2px var(--seat);
-  font-size: 0.95rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@keyframes react-badge {
+  from {
+    transform: scale(0.3);
+  }
 }
 
 @keyframes react-rise {
@@ -1414,8 +1465,58 @@
   }
 }
 
+/* Small phones */
+@media (max-width: 350px) {
+  .player-row .color-btn {
+    width: 2.9rem;
+  }
+  .player-row .kind-btn {
+    padding-inline: 0.3rem;
+  }
+  .player-row .row-x {
+    width: 2.4rem;
+    margin-right: 0;
+  }
+  .table-head {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  .table-head .tools {
+    gap: 0.3rem;
+  }
+  .table-head .pill-btn {
+    padding-inline: 0.7rem;
+  }
+  .table-head > .gap-3 {
+    gap: 0.5rem;
+  }
+}
+
 /* Short phones */
 @media (max-height: 700px) {
+  /* The code and the invite button share a line, so all six players show without scrolling. */
+  .room-top {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .room-top > p {
+    order: 3;
+    width: 100%;
+  }
+  .room-code {
+    font-size: 2.5rem;
+    letter-spacing: 0.06em;
+  }
+  .btn-invite {
+    width: auto;
+    min-height: 2.9rem;
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .player-row {
+    min-height: 2.8rem;
+  }
   .turn-name {
     font-size: 1.5rem;
   }
@@ -1478,10 +1579,6 @@
 }
 
 /* Winning */
-
-.kicker {
-  color: var(--color-muted);
-}
 
 .winner-piece {
   transform-box: fill-box;
@@ -1570,7 +1667,6 @@
   font-size: clamp(1.7rem, 8vw, 2.7rem);
   font-weight: var(--display-weight);
   line-height: 1.05;
-    overflow-wrap: anywhere;
   color: var(--color-fg);
 }
 

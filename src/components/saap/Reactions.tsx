@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { SmilePlus } from "lucide-react"
-import type { Player } from "@/game/machine"
 import { REACTIONS, type Reaction } from "@/game/online"
 
 const SHOW_MS = 2600
 const MOST_AT_ONCE = 12
 
-type Shown = { id: string; by: string; emoji: Reaction; left: number }
+export type Shown = { id: string; by: string; emoji: Reaction; left: number }
 
 export function useReactions() {
   const [shown, setShown] = useState<Shown[]>([])
@@ -24,7 +23,7 @@ export function useReactions() {
   const show = useCallback((id: string, by: string, emoji: Reaction) => {
     if (seen.current.has(id)) return
     seen.current.add(id)
-    setShown((list) => (list.length >= MOST_AT_ONCE ? list : [...list, { id, by, emoji, left: 8 + Math.random() * 70 }]))
+    setShown((list) => (list.length >= MOST_AT_ONCE ? list : [...list, { id, by, emoji, left: 4 + Math.random() * 92 }]))
     const timer = window.setTimeout(() => {
       timers.current.delete(timer)
       setShown((list) => list.filter((item) => item.id !== id))
@@ -35,21 +34,15 @@ export function useReactions() {
   return { shown, show }
 }
 
-/** Reactions drifting up over the board, each with the name of whoever sent it. */
-export function ReactionLayer({ shown, players, selfId }: { shown: Shown[]; players: Player[]; selfId: string }) {
+/** Reactions drifting up over the board. Names stay off the board, so the list below shows who sent them. */
+export function ReactionLayer({ shown }: { shown: Shown[] }) {
   return (
-    <div className="react-layer" aria-live="polite">
-      {shown.map((item) => {
-        const player = players.find((one) => one.id === item.by)
-        return player ? (
-          <div key={item.id} className="react-pop" style={{ left: `${item.left}%` }}>
-            <span className="react-emoji">{item.emoji}</span>
-            <span className="react-name" style={{ ["--seat" as string]: `var(--color-seat-${player.seat})` }}>
-              {item.by === selfId ? "You" : player.name}
-            </span>
-          </div>
-        ) : null
-      })}
+    <div className="react-layer" aria-hidden="true">
+      {shown.map((item) => (
+        <span key={item.id} className="react-pop" style={{ left: `${item.left}%`, translate: `-${item.left}% 0` }}>
+          {item.emoji}
+        </span>
+      ))}
     </div>
   )
 }

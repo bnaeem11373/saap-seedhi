@@ -31,7 +31,9 @@ Wins, sound, and the exact-finish setting stay in the browser (`localStorage` ke
 - **Invite friends** shares a link such as `…/saap-seedhi/?room=AB12`. It opens straight into the room, and asks for a name first if the phone has none. Six can play; anyone after that can only watch, and places go to whoever came first.
 - The host's phone rolls the die for everyone and runs the game. Each roll has its own number, so every phone spins once per roll and stops on the same face.
 - A player who hasn't rolled after 20 seconds gets rolled for. The last 10 seconds count down under the die.
-- Reactions appear over the board on every phone.
+- Names have up to 15 letters (`src/game/names.ts`) and are never cut off: they shrink a little or take a second line.
+- In an online game, tapping a player's dot mutes them on your phone.
+- Reactions appear over the board on every phone, and next to the name of whoever sent them. Names never appear on the board itself.
 - Phones buzz on your turn, on a snake and on a win, unless the sound is off. iPhones don't let web pages vibrate.
 
 ## Accounts

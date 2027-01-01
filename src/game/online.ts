@@ -1,3 +1,4 @@
+import { capName } from "./names.ts"
 import { SEATS, type Seat } from "./rules.ts"
 import { reducer, type GameState, type Phase, type Player } from "./machine.ts"
 
@@ -26,7 +27,7 @@ export function playersFromPeers(
     used.add(seat)
     return {
       id: peer.id,
-      name: peer.name.trim().slice(0, 16) || "Player",
+      name: capName(peer.name) || "Player",
       kind: "human" as const,
       seat,
       pos: 0,
@@ -48,6 +49,8 @@ export type Reaction = (typeof REACTIONS)[number]
 export type Wire =
   /** turn is the chance to roll this tap was for, so a late one can't use up the next. */
   | { t: "roll"; turn?: string }
+  /** A guest who just opened the page asks for the game as it stands. */
+  | { t: "catchup" }
   | { t: "react"; id: string; by: string; emoji: Reaction }
   | { t: "state"; seq: number; state: GameState }
   | { t: "motion"; seq: number; players: Player[]; phase: Phase; banner: string; cue?: SoundCue | null; roll?: { id: number; value: number } }
@@ -69,6 +72,7 @@ export function parseWire(data: unknown): Wire | null {
     emoji?: unknown
   }
   if (msg.t === "roll") return typeof msg.turn === "string" ? { t: "roll", turn: msg.turn } : { t: "roll" }
+  if (msg.t === "catchup") return { t: "catchup" }
   if (msg.t === "react") {
     const emoji = REACTIONS.find((item) => item === msg.emoji)
     return emoji && typeof msg.id === "string" && typeof msg.by === "string" ? { t: "react", id: msg.id, by: msg.by, emoji } : null
@@ -110,7 +114,7 @@ function soundCue(cue: SoundCue | null | undefined): SoundCue | null {
 }
 
 export function applyNet(state: GameState, seen: number, msg: Wire): { state: GameState; seen: number } | null {
-  if (msg.t === "roll" || msg.t === "react" || msg.seq <= seen) return null
+  if (msg.t === "roll" || msg.t === "react" || msg.t === "catchup" || msg.seq <= seen) return null
   if (msg.t === "motion") {
     if (phaseBehind(state.phase, msg.phase)) return null
     return {

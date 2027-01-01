@@ -1,3 +1,5 @@
+import { capName } from "@/game/names"
+
 const KEY = "saap-seedhi-v1"
 
 export function rememberedName(): string {
@@ -5,14 +7,14 @@ export function rememberedName(): string {
     const raw = localStorage.getItem(KEY)
     if (!raw) return ""
     const name = (JSON.parse(raw) as { name?: unknown }).name
-    return typeof name === "string" ? name.trim().slice(0, 16) : ""
+    return typeof name === "string" ? capName(name) : ""
   } catch {
     return ""
   }
 }
 
 export function rememberName(name: string) {
-  const next = name.trim().slice(0, 16)
+  const next = capName(name)
   if (!next) return
   try {
     const raw = localStorage.getItem(KEY)

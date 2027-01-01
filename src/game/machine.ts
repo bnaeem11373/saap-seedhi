@@ -1,3 +1,4 @@
+import { NAME_MAX, capName } from "./names.ts"
 import { LINK_AT, type Seat } from "./rules.ts"
 
 export type PlayerKind = "human" | "house"
@@ -126,10 +127,10 @@ function toTurn(state: GameState, index: number, keepBanner = false): GameState 
 function uniqueNames(players: Player[]): Player[] {
   const seen = new Map<string, number>()
   return players.map((player, index) => {
-    const base = player.name.trim() || `Player ${index + 1}`
+    const base = capName(player.name) || `Player ${index + 1}`
     const n = (seen.get(base) ?? 0) + 1
     seen.set(base, n)
-    return { ...player, name: n === 1 ? base : `${base} ${n}`, pos: 0 }
+    return { ...player, name: n === 1 ? base : `${base.slice(0, NAME_MAX - 2).trim()} ${n}`, pos: 0 }
   })
 }
 
@@ -309,7 +310,7 @@ export function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case "hydrate": {
       if (state.phase.type !== "setup") return state
-      const name = action.name?.trim().slice(0, 16)
+      const name = capName(action.name ?? "")
       const players = name
         ? state.players.map((player, index) => (index === 0 ? { ...player, name } : player))
         : state.players

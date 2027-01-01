@@ -4,6 +4,7 @@ import { playCue, unlockAudio } from "@/game/audio"
 import { buzz } from "@/game/buzz"
 import { fairInt, rollDie } from "@/game/die"
 import { initialState, lastRoll, reducer, turnKey } from "@/game/machine"
+import { capName } from "@/game/names"
 import { DEFAULT_THEME, toTheme, type ThemeId } from "@/game/themes"
 import { useFriends } from "@/lib/account/friends"
 import { resultFor } from "@/lib/account/profile"
@@ -39,7 +40,7 @@ function loadMemory(): Memory | null {
       wins: parsed.wins && typeof parsed.wins === "object" ? parsed.wins : {},
       sound: parsed.sound !== false,
       exact: parsed.exact !== false,
-      name: typeof parsed.name === "string" ? parsed.name.trim().slice(0, 16) : "",
+      name: typeof parsed.name === "string" ? capName(parsed.name) : "",
       theme: toTheme(parsed.theme),
     }
   } catch {
