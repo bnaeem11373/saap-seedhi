@@ -1,12 +1,16 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from "react"
 import { Dices, RotateCcw, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
 import { fairInt, rollDie } from "@/game/die"
 import { defaultRoster, initialState, reducer, type Player, type PlayerKind } from "@/game/machine"
 import { SEATS, type Seat } from "@/game/rules"
 import { isTheme, themeStyle, type ThemeId } from "@/game/themes"
+import { resultFor, seatFirst, type Profile } from "@/lib/account/profile"
+import { useAccount } from "@/lib/account/use-account"
+import { AccountButton, AccountSheet } from "./Account"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
+import { useFinishedGame } from "./finished"
 import { InstallButton } from "./InstallButton"
 import { ThemePicker } from "./ThemePicker"
 import { LeaveButton, SureButton } from "./Leave"
@@ -118,6 +122,9 @@ export function SaapSeedhi() {
   const [picking, setPicking] = useState(false)
   const [theme, setTheme] = useState<ThemeId>("night")
   const [booting, setBooting] = useState(true)
+  const account = useAccount()
+  const { profile } = account
+  const [accountOpen, setAccountOpen] = useState(false)
   const reduceRef = useRef(false)
   const playedRef = useRef(0)
   const starterRef = useRef(0)
@@ -157,6 +164,36 @@ export function SaapSeedhi() {
     if (!ready) return
     saveMemory({ wins: state.wins, sound, exact: state.exact, theme })
   }, [ready, state.wins, state.exact, sound, theme])
+
+  const signedIn = profile !== null
+  useEffect(() => {
+    if (!ready || !profile) return
+    setTheme(profile.theme)
+    setSound(profile.sound)
+  }, [ready, signedIn])
+
+  useEffect(() => {
+    if (profile) rememberName(profile.name)
+  }, [profile?.name])
+
+  useEffect(() => {
+    if (account.returned) setAccountOpen(true)
+  }, [account.returned])
+
+  useFinishedGame(state, (finished) => {
+    if (!profile) return
+    const won = resultFor(finished, (player) => player.name === profile.name)
+    if (won !== null) void account.recordGame(won)
+  })
+
+  const pickTheme = (next: ThemeId) => {
+    setTheme(next)
+    if (profile) void account.save({ theme: next })
+  }
+  const toggleSound = () => {
+    setSound(!sound)
+    if (profile) void account.save({ sound: !sound })
+  }
 
   const animating = state.phase.type === "rolling" || state.phase.type === "walking" || state.phase.type === "riding"
 
@@ -234,7 +271,9 @@ export function SaapSeedhi() {
         name={link.name}
         host={link.host}
         theme={theme}
-        onTheme={setTheme}
+        onTheme={pickTheme}
+        favorite={profile?.seat}
+        onResult={profile ? (won) => void account.recordGame(won) : undefined}
         onLeave={() => {
           clearRoom()
           setLink(null)
@@ -251,14 +290,14 @@ export function SaapSeedhi() {
             <p className="kicker">From the back of the Ludo board</p>
             <h1 className="font-sans text-2xl font-bold leading-none tracking-tight text-fg">Saap Seedhi</h1>
           </div>
-          <SoundButton sound={sound} onToggle={() => setSound((on) => !on)} />
+          <SoundButton sound={sound} onToggle={toggleSound} />
         </header>
         <div className="settings">
           {picking ? (
             <OnlineEntry
               onBack={() => setPicking(false)}
               theme={theme}
-              onTheme={setTheme}
+              onTheme={pickTheme}
               onJoin={(next) => {
                 unlockAudio()
                 try {
@@ -274,12 +313,15 @@ export function SaapSeedhi() {
               initialPlayers={state.players}
               exact={state.exact}
               wins={state.wins}
+              me={profile}
+              accountButton={<AccountButton account={account} onOpen={() => setAccountOpen(true)} />}
               theme={theme}
-              onTheme={setTheme}
+              onTheme={pickTheme}
               onOnline={() => setPicking(true)}
               onStart={(players, exact) => {
                 unlockAudio()
                 rememberName(players[0]?.name ?? "")
+                if (profile && profile.exact !== exact) void account.save({ exact })
                 const first = fairInt(players.length)
                 starterRef.current = first
                 dispatch({ type: "start", players, exact, first })
@@ -287,6 +329,9 @@ export function SaapSeedhi() {
             />
           )}
         </div>
+        {accountOpen ? (
+          <AccountSheet account={account} settings={{ theme, sound, exact: state.exact }} onClose={() => setAccountOpen(false)} />
+        ) : null}
       </main>
     )
   }
@@ -316,7 +361,7 @@ export function SaapSeedhi() {
             <RotateCcw size={16} />
           </SureButton>
           <LeaveButton onLeave={() => dispatch({ type: "setup" })} />
-          <SoundButton sound={sound} onToggle={() => setSound((on) => !on)} />
+          <SoundButton sound={sound} onToggle={toggleSound} />
         </div>
       </header>
       <div className="play">
@@ -486,6 +531,8 @@ function Setup({
   initialPlayers,
   exact,
   wins,
+  me,
+  accountButton,
   theme,
   onTheme,
   onStart,
@@ -494,6 +541,8 @@ function Setup({
   initialPlayers: Player[]
   exact: boolean
   wins: Record<string, number>
+  me: Profile | null
+  accountButton: ReactNode
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
   onStart: (players: Player[], exact: boolean) => void
@@ -507,6 +556,14 @@ function Setup({
   const [exactFinish, setExactFinish] = useState(exact)
   const [openColor, setOpenColor] = useState<number | null>(null)
 
+  const signedIn = me !== null
+  useEffect(() => {
+    if (me) setRows((current) => seatFirst(current, me))
+  }, [me?.name, me?.seat])
+  useEffect(() => {
+    if (me) setExactFinish(me.exact)
+  }, [signedIn])
+
   return (
     <form
       className="flex min-h-0 flex-1 flex-col gap-2"
@@ -515,9 +572,12 @@ function Setup({
         onStart(rows.slice(0, count), exactFinish)
       }}
     >
-      <div>
-        <p className="kicker">Pass and play</p>
-        <h2 className="font-sans text-lg font-semibold leading-tight tracking-tight">Who’s at the board?</h2>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="kicker">Pass and play</p>
+          <h2 className="font-sans text-lg font-semibold leading-tight tracking-tight">Who’s at the board?</h2>
+        </div>
+        {accountButton}
       </div>
       <ThemePicker value={theme} onChange={onTheme} />
       <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Number of players">
@@ -567,7 +627,7 @@ function Setup({
                 setRows((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, kind } : row)))
               }}
             />
-            <span className="text-right text-xs tabular-nums text-primary">{wins[player.name] || ""}</span>
+            <span className="text-right text-xs tabular-nums text-primary">{(me && player.name === me.name ? me.wins : wins[player.name]) || ""}</span>
           </div>
         ))}
       </div>

@@ -17,7 +17,9 @@ import { SEATS, type Seat } from "@/game/rules"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
 import { themeStyle, type ThemeId } from "@/game/themes"
 import { Board } from "./Board"
+import { resultFor } from "@/lib/account/profile"
 import { Dice } from "./Dice"
+import { useFinishedGame } from "./finished"
 import { LeaveButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
 import { ThemePicker } from "./ThemePicker"
@@ -108,6 +110,8 @@ export function OnlineMatch({
   host,
   theme,
   onTheme,
+  favorite,
+  onResult,
   onLeave,
 }: {
   code: string
@@ -115,9 +119,11 @@ export function OnlineMatch({
   host: boolean
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
+  favorite?: Seat
+  onResult?: (won: boolean) => void
   onLeave: () => void
 }) {
-  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} theme={theme} onTheme={onTheme} onLeave={onLeave} />
+  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} theme={theme} onTheme={onTheme} favorite={favorite} onResult={onResult} onLeave={onLeave} />
 }
 
 function Match({
@@ -126,6 +132,8 @@ function Match({
   host,
   theme,
   onTheme,
+  favorite,
+  onResult,
   onLeave,
 }: {
   code: string
@@ -133,6 +141,8 @@ function Match({
   host: boolean
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
+  favorite?: Seat
+  onResult?: (won: boolean) => void
   onLeave: () => void
 }) {
   const net = useP2PRoom({ room: code, name, host })
@@ -150,6 +160,18 @@ function Match({
   const [netRoll, setNetRoll] = useState<{ id: number; value: number } | null>(null)
   const syncedRef = useRef(new Set<string>())
   const starterRef = useRef(0)
+  // Start with the account's favorite color until they pick another one in the lobby.
+  useEffect(() => {
+    if (!favorite || claim) return
+    setClaim(favorite)
+    net.setSeat(favorite)
+  }, [favorite])
+
+  useFinishedGame(state, (finished) => {
+    const won = resultFor(finished, (player) => player.id === net.selfId)
+    if (won !== null) onResult?.(won)
+  })
+
   stateRef.current = state
   soundRef.current = sound
 
