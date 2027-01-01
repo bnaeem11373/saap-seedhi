@@ -34,8 +34,17 @@ describe("account profile", () => {
     const chloe = (player: { name: string }) => player.name === "Chloe"
     assert.equal(resultFor(playing, chloe), null)
     assert.equal(resultFor(over(0), chloe), true)
-    assert.equal(resultFor(over(1), chloe), false)
     assert.equal(resultFor(over(0), (player) => player.name === "Ali"), null)
     assert.equal(resultFor(over(1), (player) => player.name === "Bot"), null)
+  })
+
+  it("counts a loss to a person but not to a bot", () => {
+    const players = seatFirst(defaultRoster().slice(0, 3), { name: "Chloe", seat: "gold" })
+    const over = (who: number) => ({ ...initialState(), players, phase: { type: "won" as const, who } })
+    const chloe = (player: { name: string }) => player.name === "Chloe"
+    assert.equal(players[1].kind, "house")
+    assert.equal(resultFor(over(1), chloe), null)
+    assert.equal(resultFor(over(2), chloe), false)
+    assert.equal(resultFor(over(0), chloe), true)
   })
 })

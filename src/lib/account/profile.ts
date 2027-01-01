@@ -54,9 +54,11 @@ export function seatFirst(rows: Player[], me: { name: string; seat: Seat }): Pla
   })
 }
 
-/** Did this player win? Null when the game is not over or they were not in it. */
+/** Did this player win? Null when there is nothing to count: not over, not in it, or beaten by a bot. */
 export function resultFor(state: GameState, isMe: (player: Player) => boolean): boolean | null {
   if (state.phase.type !== "won") return null
   const mine = state.players.findIndex((player) => player.kind === "human" && isMe(player))
-  return mine < 0 ? null : mine === state.phase.who
+  if (mine < 0) return null
+  if (mine === state.phase.who) return true
+  return state.players[state.phase.who]?.kind === "house" ? null : false
 }
