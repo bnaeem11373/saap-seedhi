@@ -1,3 +1,4 @@
+import { keepPlaying, setMicLive, stopPlaying } from "@/game/audio"
 import type { DataConnection, MediaConnection, Peer } from "peerjs"
 import type { PeerInfo } from "./p2p"
 import { askForRelay } from "./relay"
@@ -184,6 +185,7 @@ export class PeerMesh {
     if (!on) {
       this.stream?.getTracks().forEach((track) => track.stop())
       this.stream = null
+      setMicLive(false)
       return
     }
     if (!navigator.mediaDevices?.getUserMedia) return
@@ -198,6 +200,9 @@ export class PeerMesh {
       }
       this.stream?.getTracks().forEach((track) => track.stop())
       this.stream = stream
+      setMicLive(true)
+      // The phone itself can end it, for a real call. Our own stop() does not come here.
+      for (const track of stream.getTracks()) track.onended = () => void (this.stream === stream && this.setMic(false))
       this.callEveryone()
     } catch {
       this.mic = false
@@ -442,7 +447,8 @@ export class PeerMesh {
     this.grace.delete(id)
     this.links.delete(id)
     this.endCall(id)
-    this.speakers.get(id)?.remove()
+    const speaker = this.speakers.get(id)
+    if (speaker) stopPlaying(speaker)
     this.speakers.delete(id)
     this.emitPeers()
   }
@@ -621,14 +627,15 @@ export class PeerMesh {
     }
     audio.srcObject = remote
     audio.muted = this.silenced.has(id)
-    void audio.play().catch(() => {})
+    keepPlaying(audio)
   }
 
   private stopMic() {
     this.stream?.getTracks().forEach((track) => track.stop())
     this.stream = null
+    setMicLive(false)
     for (const id of [...this.calls.keys()]) this.endCall(id)
-    for (const audio of this.speakers.values()) audio.remove()
+    for (const audio of this.speakers.values()) stopPlaying(audio)
     this.speakers.clear()
   }
 }

@@ -137,6 +137,8 @@ export function OnlineMatch({
   host,
   theme,
   onTheme,
+  sound,
+  onSound,
   favorite,
   onResult,
   onLeave,
@@ -146,11 +148,13 @@ export function OnlineMatch({
   host: boolean
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
+  sound: boolean
+  onSound: () => void
   favorite?: Seat
   onResult?: (won: boolean) => void
   onLeave: () => void
 }) {
-  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} theme={theme} onTheme={onTheme} favorite={favorite} onResult={onResult} onLeave={onLeave} />
+  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} theme={theme} onTheme={onTheme} sound={sound} onSound={onSound} favorite={favorite} onResult={onResult} onLeave={onLeave} />
 }
 
 function Match({
@@ -159,6 +163,8 @@ function Match({
   host,
   theme,
   onTheme,
+  sound,
+  onSound,
   favorite,
   onResult,
   onLeave,
@@ -168,6 +174,8 @@ function Match({
   host: boolean
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
+  sound: boolean
+  onSound: () => void
   favorite?: Seat
   onResult?: (won: boolean) => void
   onLeave: () => void
@@ -175,14 +183,14 @@ function Match({
   const net = useP2PRoom({ room: code, name, host })
   const [claim, setClaim] = useState<Seat | null>(null)
   const [state, dispatch] = useReducer(reducer, undefined, initialState)
-  const [sound, setSound] = useState(true)
   const [shake, setShake] = useState(false)
   const stateRef = useRef(state)
   // Starts from the clock, so guests still listen to a host who refreshed the page.
   const seqRef = useRef(Date.now())
   const seenRef = useRef(0)
   const heardRef = useRef(new Set<number>())
-  const soundRef = useRef(true)
+  const soundRef = useRef(sound)
+  const joinedRef = useRef(false)
   const lookRef = useRef(splitTheme(theme).look)
   const [netRoll, setNetRoll] = useState({ id: 0, value: 1 })
   const [asked, setAsked] = useState<string | null>(null)
@@ -341,12 +349,10 @@ function Match({
   }, [host, outside, net.joined, net.send])
 
   useEffect(() => {
-    const arm = () => unlockAudio()
-    window.addEventListener("pointerdown", arm)
-    return () => window.removeEventListener("pointerdown", arm)
-  }, [])
-
-  useEffect(() => {
+    if (state.phase.type === "setup") return
+    // Coming back in the middle of a game, everything so far has been heard.
+    if (!joinedRef.current && state.cues.length > 2) for (const cue of state.cues) heardRef.current.add(cue.id)
+    joinedRef.current = true
     for (const cue of state.cues) hear(cue)
   }, [state.cues])
 
@@ -478,7 +484,7 @@ function Match({
       aria-label={sound ? "Mute sound" : "Turn sound on"}
       onClick={() => {
         unlockAudio()
-        setSound((on) => !on)
+        onSound()
       }}
     >
       {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}

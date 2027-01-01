@@ -289,6 +289,8 @@ export function SaapSeedhi() {
         host={link.host}
         theme={theme}
         onTheme={pickTheme}
+        sound={sound}
+        onSound={toggleSound}
         favorite={profile?.seat}
         onResult={profile ? (won) => void account.recordGame(won) : undefined}
         onLeave={() => {

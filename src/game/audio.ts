@@ -1,16 +1,161 @@
 import type { Look } from "./themes.ts"
 
-let ctx: AudioContext | null = null
+/** iPhones and iPads. Every browser there is Safari underneath, and an iPad says it is a Mac. */
+const ios =
+  typeof navigator !== "undefined" && (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1))
+
+/** Everything goes through one volume and one limiter, so louder never means crackling. */
+type Out = { audio: AudioContext; volume: GainNode; end: AudioNode; speaker: HTMLAudioElement | null }
+
+let out: Out | null = null
+let micOn = false
+/** Louder during a call, where voices are loud too. */
+const LOUD = 2
+const CALL_LOUD = 3.4
+/** A sound that could not start by then would no longer match what is on the screen. */
+const LATE_MS = 600
+
+function open(): Out | null {
+  const Ctor = typeof window === "undefined" ? undefined : (window.AudioContext ?? (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
+  if (!Ctor) return null
+  try {
+    const audio = new Ctor()
+    const volume = audio.createGain()
+    const end = audio.createDynamicsCompressor()
+    volume.gain.value = micOn ? CALL_LOUD : LOUD
+    end.threshold.value = -10
+    end.knee.value = 8
+    end.ratio.value = 12
+    end.attack.value = 0.002
+    end.release.value = 0.12
+    volume.connect(end)
+    end.connect(audio.destination)
+    return { audio, volume, end, speaker: null }
+  } catch {
+    return null
+  }
+}
 
 function context() {
-  if (typeof window === "undefined") return null
-  if (!ctx) ctx = new AudioContext()
-  return ctx
+  out ??= open()
+  return out?.audio ?? null
+}
+
+/** Runs once the sound is really on. iOS also pauses it with a state of its own, "interrupted", after calls and alarms. */
+function whenOn(run: () => void) {
+  const audio = context()
+  if (!audio) return
+  const asked = Date.now()
+  const start = () => {
+    if (out?.audio !== audio || audio.state !== "running" || Date.now() - asked > LATE_MS) return
+    run()
+    const before = audio.currentTime
+    // Sometimes iOS says the sound is on while its clock stands still. Only a new one helps then.
+    window.setTimeout(() => {
+      if (out?.audio === audio && audio.state === "running" && audio.currentTime === before && document.visibilityState === "visible") renew()
+    }, 400)
+  }
+  if (audio.state === "running") start()
+  else void audio.resume().then(start, () => {})
+}
+
+function renew() {
+  const old = out
+  out = open()
+  old?.speaker?.remove()
+  void old?.audio.close().catch(() => {})
+  wake()
+  route()
+}
+
+/** Voices, and on iPhones the game's own sounds, play through these. */
+const playing = new Set<HTMLMediaElement>()
+
+/** Plays this now, and again after the phone stopped it or first refused. */
+export function keepPlaying(element: HTMLMediaElement) {
+  playing.add(element)
+  void element.play().catch(() => {})
+}
+
+export function stopPlaying(element: HTMLMediaElement) {
+  playing.delete(element)
+  element.pause()
+  element.srcObject = null
+  element.remove()
+}
+
+function wake() {
+  const audio = out?.audio
+  if (audio && audio.state !== "running" && audio.state !== "closed") void audio.resume().catch(() => {})
+  for (const element of playing) if (element.paused) void element.play().catch(() => {})
 }
 
 export function unlockAudio() {
-  const audio = context()
-  if (audio && audio.state === "suspended") void audio.resume()
+  context()
+  wake()
+}
+
+/**
+ * While the microphone is on, iOS turns web sounds far down but leaves calls alone (WebKit bug 236219). So there the
+ * game's sounds are sent the way a voice is. They move over only once that really plays, and never play twice.
+ */
+function route() {
+  const now = out
+  if (!now) return
+  now.volume.gain.value = micOn ? CALL_LOUD : LOUD
+  const asCall = ios && micOn && typeof now.audio.createMediaStreamDestination === "function"
+  if (!asCall) {
+    if (!now.speaker) return
+    stopPlaying(now.speaker)
+    now.speaker = null
+    now.end.disconnect()
+    now.end.connect(now.audio.destination)
+    return
+  }
+  if (now.speaker) return
+  const line = now.audio.createMediaStreamDestination()
+  const speaker = document.createElement("audio")
+  speaker.setAttribute("playsinline", "")
+  speaker.dataset.game = "sounds"
+  speaker.srcObject = line.stream
+  speaker.addEventListener(
+    "playing",
+    () => {
+      if (out !== now || now.speaker !== speaker) return
+      now.end.disconnect()
+      now.end.connect(line)
+    },
+    { once: true },
+  )
+  now.speaker = speaker
+  document.body.append(speaker)
+  keepPlaying(speaker)
+}
+
+/** Call when the microphone has really started or stopped. */
+export function setMicLive(on: boolean) {
+  if (micOn === on) return
+  micOn = on
+  // The phone switches to another sound system for the call, and sound that started before it can stay silent.
+  if (ios && on && out) renew()
+  else {
+    route()
+    wake()
+  }
+}
+
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  // On a touch screen only the end of a tap counts as permission to play.
+  for (const kind of ["pointerup", "touchend", "click", "keydown"]) window.addEventListener(kind, unlockAudio, { capture: true, passive: true })
+  const back = () => {
+    if (document.visibilityState !== "visible" || !out) return
+    const { audio } = out
+    // Coming back from another app, iOS can be silent although it says the sound is on. Off and on again helps.
+    if (ios && audio.state === "running") void audio.suspend().then(wake, wake)
+    else wake()
+  }
+  document.addEventListener("visibilitychange", back)
+  window.addEventListener("pageshow", back)
 }
 
 function tone(freq: number, start: number, dur: number, type: OscillatorType, gain: number) {
@@ -24,7 +169,7 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType, ga
   amp.gain.exponentialRampToValueAtTime(gain, audio.currentTime + start + 0.02)
   amp.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + start + dur)
   osc.connect(amp)
-  amp.connect(audio.destination)
+  amp.connect(out!.volume)
   osc.start(audio.currentTime + start)
   osc.stop(audio.currentTime + start + dur + 0.02)
 }
@@ -56,7 +201,7 @@ function voice(steps: [number, number, number][], gain: number, start = 0, trill
   amp.gain.exponentialRampToValueAtTime(0.0001, from + last)
   osc.connect(mouth)
   mouth.connect(amp)
-  amp.connect(audio.destination)
+  amp.connect(out!.volume)
   if (trill) {
     const roll = audio.createOscillator()
     const depth = audio.createGain()
@@ -94,21 +239,27 @@ function purr(start: number, seconds: number, gain: number) {
   amp.gain.value = gain
   source.connect(tone)
   tone.connect(amp)
-  amp.connect(audio.destination)
+  amp.connect(out!.volume)
   source.start(audio.currentTime + start)
 }
 
-export function playCue(kind: "dice" | "snake" | "ladder" | "win" | "bust", look?: Look) {
-  unlockAudio()
+type Kind = "dice" | "snake" | "ladder" | "win" | "bust"
+
+export function playCue(kind: Kind, look?: Look) {
+  whenOn(() => sound(kind, look))
+}
+
+/** No sound is deeper than about 300 Hz alone: the small speaker of a phone hardly plays that. */
+function sound(kind: Kind, look?: Look) {
   if (look === "ragdoll") {
     if (kind === "snake") return voice([[0, 480, 700], [0.16, 760, 1500], [0.36, 690, 1300], [0.72, 360, 600]], 0.16)
     if (kind === "ladder") return voice([[0, 420, 900], [0.14, 560, 1300], [0.34, 900, 2000]], 0.13, 0, 27)
     if (kind === "win") purr(0.5, 3.2, 0.5)
   }
   if (kind === "dice") {
-    tone(180, 0, 0.08, "triangle", 0.05)
-    tone(240, 0.07, 0.08, "triangle", 0.05)
-    tone(160, 0.14, 0.1, "square", 0.03)
+    tone(420, 0, 0.07, "triangle", 0.06)
+    tone(560, 0.07, 0.07, "triangle", 0.06)
+    tone(380, 0.14, 0.1, "square", 0.03)
     return
   }
   if (kind === "ladder") {
@@ -118,13 +269,14 @@ export function playCue(kind: "dice" | "snake" | "ladder" | "win" | "bust", look
     return
   }
   if (kind === "snake") {
-    tone(440, 0, 0.14, "sawtooth", 0.03)
-    tone(330, 0.1, 0.14, "sawtooth", 0.03)
-    tone(220, 0.2, 0.22, "triangle", 0.05)
+    tone(660, 0, 0.14, "sawtooth", 0.035)
+    tone(494, 0.1, 0.14, "sawtooth", 0.035)
+    tone(330, 0.2, 0.26, "sawtooth", 0.035)
     return
   }
   if (kind === "bust") {
-    tone(196, 0, 0.16, "sine", 0.05)
+    tone(392, 0, 0.13, "triangle", 0.06)
+    tone(330, 0.13, 0.2, "triangle", 0.06)
     return
   }
   tone(523, 0, 0.14, "triangle", 0.06)
