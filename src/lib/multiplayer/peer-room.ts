@@ -17,6 +17,8 @@ const RELAY_WAIT_MS = 1500
 /** Passes last six hours, so a long game gets a new one in time. */
 const RELAY_FRESH_MS = 5 * 60 * 60_000
 const RELAY_RETRY_MS = 5 * 60_000
+/** A voice call that hasn't connected after this long is placed again. */
+const CALL_WAIT_MS = 12_000
 
 type Envelope =
   | { t: "hello"; id: string; name: string; seat?: string; n?: string }
@@ -54,7 +56,9 @@ export function hostPeerId(code: string) {
 export class PeerMesh {
   private peer: Peer | null = null
   private readonly links = new Map<string, { conn: DataConnection; name: string; state: PeerInfo["connectionState"] }>()
-  private readonly calls = new Map<string, MediaConnection>()
+  private readonly calls = new Map<string, { call: MediaConnection; mine: boolean; at: number }>()
+  /** Everyone on the host's list, so guests can call each other even if they never hear each other's hello. */
+  private members = new Set<string>()
   private readonly grace = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly speakers = new Map<string, HTMLAudioElement>()
   private stream: MediaStream | null = null
@@ -108,6 +112,7 @@ export class PeerMesh {
     this.helloTimer = setInterval(() => {
       if (this.closed) return
       this.publishHello()
+      this.callEveryone()
       void this.refreshRelay()
     }, 2500)
     document.addEventListener("visibilitychange", this.onVisible)
@@ -220,7 +225,7 @@ export class PeerMesh {
     if (!servers || this.closed) return
     this.relayDue = Date.now() + RELAY_FRESH_MS
     this.config.iceServers = servers.length > 0 ? [DIRECT[0]!, ...servers] : DIRECT
-    for (const { peerConnection } of [...this.calls.values(), ...[...this.links.values()].map((link) => link.conn)]) {
+    for (const { peerConnection } of [...[...this.calls.values()].map((held) => held.call), ...[...this.links.values()].map((link) => link.conn)]) {
       try {
         peerConnection?.setConfiguration(this.config)
       } catch {
@@ -245,7 +250,7 @@ export class PeerMesh {
       this.emitPeers()
     })
     peer.on("connection", (conn) => this.take(conn, true))
-    peer.on("call", (call) => this.takeCall(call))
+    peer.on("call", (call) => this.takeCall(call, false))
     peer.on("disconnected", () => {
       if (!this.closed) this.onVisible()
     })
@@ -302,8 +307,8 @@ export class PeerMesh {
     })
     this.take(conn, false)
     if (this.mic && this.stream) {
-      const call = peer.call(hostPeerId(this.opts.code), this.stream, { metadata: { id: this.opts.selfId } })
-      if (call) this.takeCall(call)
+      this.endCall(hostPeerId(this.opts.code))
+      this.callEveryone()
     }
   }
 
@@ -365,6 +370,8 @@ export class PeerMesh {
     }
     if (msg.t === "roster" && !this.opts.host) {
       this.sawRoster = true
+      this.members = new Set(msg.peers.filter((peer) => peer.connectionState === "connected").map((peer) => peer.id))
+      this.callEveryone()
       this.opts.onPeersChanged?.(
         msg.peers
           .filter((peer) => peer.id !== this.opts.selfId)
@@ -425,8 +432,7 @@ export class PeerMesh {
     if (timer) clearTimeout(timer)
     this.grace.delete(id)
     this.links.delete(id)
-    this.calls.get(id)?.close()
-    this.calls.delete(id)
+    this.endCall(id)
     this.speakers.get(id)?.remove()
     this.speakers.delete(id)
     this.emitPeers()
@@ -500,6 +506,7 @@ export class PeerMesh {
       this.grace.delete(id)
     }
     if (!same) this.emitPeers()
+    if (!prev) this.callEveryone()
   }
 
   private publish(env: Envelope) {
@@ -528,39 +535,65 @@ export class PeerMesh {
     return true
   }
 
+  /** Calls everyone in the room who can't hear this phone yet. Safe to run at any time. */
   private callEveryone() {
     const peer = this.peer
     const stream = this.stream
-    if (!peer || !stream || !this.mic) return
-    const ids = new Set<string>()
+    const track = stream?.getAudioTracks()[0]
+    if (!peer?.open || !stream || !track || !this.mic) return
+    const ids = new Set([...this.members, ...this.far.keys()])
     if (!this.opts.host) ids.add(hostPeerId(this.opts.code))
-    for (const id of this.far.keys()) ids.add(id)
     for (const link of this.links.values()) ids.add(link.conn.peer)
     ids.delete(this.opts.selfId)
     for (const remote of ids) {
-      const prev = this.calls.get(remote)
-      const sender = prev?.peerConnection?.getSenders().find((item) => item.track?.kind === "audio")
-      const track = stream.getAudioTracks()[0]
-      if (sender && track) {
+      const held = this.calls.get(remote)
+      const sender = held?.call.peerConnection?.getSenders().find((item) => item.track?.kind === "audio")
+      if (held && sender && (this.connected(held.call) || this.waiting(held.at))) {
         if (sender.track?.readyState !== "live") void sender.replaceTrack(track)
         continue
       }
-      const call = peer.call(remote, stream, { metadata: { id: this.opts.selfId } })
-      if (call) this.takeCall(call)
+      const call = peer.call(remote, stream, { metadata: { id: this.opts.selfId, over: held?.call.connectionId } })
+      if (call) this.takeCall(call, true)
     }
   }
 
-  private takeCall(call: MediaConnection) {
+  /** A dropped line counts as connected for now: it often comes back, and it closes itself if not. */
+  private connected(call: MediaConnection) {
+    const state = call.peerConnection?.connectionState
+    return state === "connected" || state === "disconnected"
+  }
+
+  private waiting(at: number) {
+    return Date.now() - at < CALL_WAIT_MS
+  }
+
+  private takeCall(call: MediaConnection, mine: boolean) {
     const id = call.peer
-    const prev = this.calls.get(id)
-    if (prev && prev !== call) prev.close()
-    this.calls.set(id, call)
-    if (this.mic && this.stream) call.answer(this.stream)
-    else call.answer()
-    call.on("stream", (remote) => this.play(id, remote))
-    call.on("close", () => {
-      if (this.calls.get(id) === call) this.calls.delete(id)
+    const held = this.calls.get(id)
+    if (!mine && held?.mine && !this.connected(held.call) && this.waiting(held.at)) {
+      // Both phones called at the same moment. Unless this call was meant to replace ours, both
+      // keep the one from the lower id, or each would hang up on the other.
+      const over = (call.metadata as { over?: string } | undefined)?.over
+      if (over !== held.call.connectionId && this.opts.selfId < id) {
+        call.close()
+        return
+      }
+    }
+    this.calls.set(id, { call, mine, at: Date.now() })
+    held?.call.close()
+    if (!mine) call.answer(this.mic && this.stream ? this.stream : undefined)
+    call.on("stream", (remote) => {
+      if (this.calls.get(id)?.call === call) this.play(id, remote)
     })
+    call.on("close", () => {
+      if (this.calls.get(id)?.call === call) this.calls.delete(id)
+    })
+  }
+
+  private endCall(id: string) {
+    const held = this.calls.get(id)
+    this.calls.delete(id)
+    held?.call.close()
   }
 
   private play(id: string, remote: MediaStream) {
@@ -580,8 +613,7 @@ export class PeerMesh {
   private stopMic() {
     this.stream?.getTracks().forEach((track) => track.stop())
     this.stream = null
-    for (const call of this.calls.values()) call.close()
-    this.calls.clear()
+    for (const id of [...this.calls.keys()]) this.endCall(id)
     for (const audio of this.speakers.values()) audio.remove()
     this.speakers.clear()
   }
