@@ -45,7 +45,7 @@ Phones vibrate for the die and for each step on your own turn (`src/game/buzz.ts
 
 There are three looks (Flip side, Garden, Block print), each in light and dark. A new player gets Garden and follows the phone's light or dark setting. Names and ids are in `src/game/themes.ts`, colors in `src/styles.css`, and the splash and start screen art in `src/components/saap/Splash.tsx`. All three share one layout, so a look changes only colors, fonts, corners and art.
 
-Signing in is optional. It uses Google through the same Supabase project as Safarpolis, but the accounts are separate: someone has a Saap Seedhi account only after they tap **Create account** here, which adds their row to `saap_profiles`. The name, username, color, theme, settings, games and wins are saved there. Losing to a bot is not counted.
+Signing in is optional. It uses Google through the same Supabase project as Safarpolis, but the accounts are separate: someone has a Saap Seedhi account only after they tap **Create account** here, which adds their row to `saap_profiles`. The name, username, color, theme, settings, games and wins are saved there. Games against only bots are not counted, and nor is a win by a bot.
 
 Both games share one login, and deleting a Safarpolis account deletes that login. The Saap Seedhi account stays: its row remembers the Google account it belongs to, and `saap_reclaim` gives it back the next time that person signs in here with Google. Only **Delete my Saap Seedhi account** in the game removes it.
 

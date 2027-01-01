@@ -185,9 +185,18 @@ function land(state: GameState, who: number, square: number, instant: boolean): 
   return afterMove(next, who)
 }
 
+/**
+ * Only games between people count as won or lost, and never a win by a bot. Online a bot only sits in for someone
+ * who left, which its id shows, so leaving does not take the win away from whoever stayed.
+ */
+export function counts(players: Player[], winner: number): boolean {
+  const people = players.filter((player) => player.kind === "human" || player.id !== undefined)
+  return people.length > 1 && players[winner]?.kind === "human"
+}
+
 function win(state: GameState, who: number): GameState {
   const name = playerName(state, who)
-  const wins = { ...state.wins, [name]: (state.wins[name] ?? 0) + 1 }
+  const wins = counts(state.players, who) ? { ...state.wins, [name]: (state.wins[name] ?? 0) + 1 } : state.wins
   return pushCue(
     { ...state, wins, phase: { type: "won", who }, current: who },
     "win",

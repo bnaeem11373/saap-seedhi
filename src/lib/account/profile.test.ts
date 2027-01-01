@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { defaultRoster, initialState } from "../../game/machine.ts"
+import { defaultRoster, initialState, type Player } from "../../game/machine.ts"
 import { cleanHandle, cleanName, isHandle, readProfile, resultFor, seatFirst } from "./profile.ts"
 
 describe("account profile", () => {
@@ -27,24 +27,31 @@ describe("account profile", () => {
     assert.equal(new Set(rows.map((row) => row.seat)).size, rows.length)
   })
 
-  it("counts a result only for a human who was in the finished game", () => {
-    const players = seatFirst(defaultRoster().slice(0, 2), { name: "Chloe", seat: "gold" })
-    const playing = { ...initialState(), players }
-    const over = (who: number) => ({ ...playing, phase: { type: "won" as const, who } })
-    const chloe = (player: { name: string }) => player.name === "Chloe"
-    assert.equal(resultFor(playing, chloe), null)
-    assert.equal(resultFor(over(0), chloe), true)
-    assert.equal(resultFor(over(0), (player) => player.name === "Ali"), null)
-    assert.equal(resultFor(over(1), (player) => player.name === "Bot"), null)
+  const chloe = (player: { name: string }) => player.name === "Chloe"
+  const over = (players: Player[], who: number) => ({ ...initialState(), players, phase: { type: "won" as const, who } })
+
+  it("counts a result only for a person who was in the finished game", () => {
+    const [me, , friend] = seatFirst(defaultRoster(), { name: "Chloe", seat: "gold" })
+    const players = [me, friend]
+    assert.equal(resultFor({ ...initialState(), players }, chloe), null)
+    assert.equal(resultFor(over(players, 0), chloe), true)
+    assert.equal(resultFor(over(players, 1), chloe), false)
+    assert.equal(resultFor(over(players, 0), (player) => player.name === "Ali"), null)
   })
 
-  it("counts a loss to a person but not to a bot", () => {
-    const players = seatFirst(defaultRoster().slice(0, 3), { name: "Chloe", seat: "gold" })
-    const over = (who: number) => ({ ...initialState(), players, phase: { type: "won" as const, who } })
-    const chloe = (player: { name: string }) => player.name === "Chloe"
-    assert.equal(players[1].kind, "house")
-    assert.equal(resultFor(over(1), chloe), null)
-    assert.equal(resultFor(over(2), chloe), false)
-    assert.equal(resultFor(over(0), chloe), true)
+  it("leaves out games against bots, won or lost", () => {
+    const [me, bot, friend] = seatFirst(defaultRoster(), { name: "Chloe", seat: "gold" })
+    assert.equal(bot.kind, "house")
+    assert.equal(resultFor(over([me, bot], 0), chloe), null)
+    assert.equal(resultFor(over([me, bot], 1), chloe), null)
+    // With a friend in the game too, it counts unless the bot wins.
+    assert.equal(resultFor(over([me, bot, friend], 0), chloe), true)
+    assert.equal(resultFor(over([me, bot, friend], 1), chloe), null)
+    assert.equal(resultFor(over([me, bot, friend], 2), chloe), false)
+  })
+
+  it("still counts an online win when the others left", () => {
+    const [me, bot] = seatFirst(defaultRoster(), { name: "Chloe", seat: "gold" })
+    assert.equal(resultFor(over([{ ...me, id: "a" }, { ...bot, id: "b" }], 0), chloe), true)
   })
 })

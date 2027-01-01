@@ -63,7 +63,7 @@ export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, nav,
         <li key={index} className="player-row">
           <ColorDot seat={player.seat} onPick={(seat) => recolor(index, seat)} />
           <NameInput value={player.name} label={`Player ${index + 1} name`} onChange={(name) => edit(index, { name })} />
-          {winsFor(player.name) ? <span className="whitespace-nowrap text-sm text-muted max-[24rem]:hidden">{winsFor(player.name)} won</span> : null}
+          {player.kind === "human" && winsFor(player.name) ? <span className="whitespace-nowrap text-sm text-muted max-[24rem]:hidden">{winsFor(player.name)} won</span> : null}
           <KindButton player={player} onChange={(kind) => edit(index, { kind })} />
           <button type="button" className="row-x" aria-label={`Remove ${player.name}`} disabled={count <= 2} onClick={() => remove(index)}>
             <X size={17} />
