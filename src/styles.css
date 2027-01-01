@@ -1630,9 +1630,43 @@ button.score-dot::after {
   overflow: visible;
 }
 
+/* Each stop runs through the same colors a step behind the one above it. */
+.win-stop {
+  stop-color: var(--win);
+  animation: win-stop 4s linear calc(var(--stop) * 1s - 4s) infinite;
+}
+
+/* The same colors standing still, for phones set to less motion. */
+.win-stop:nth-child(2) {
+  stop-color: var(--snake-b);
+}
+
+.win-stop:nth-child(3) {
+  stop-color: var(--b-goal);
+}
+
+.win-stop:nth-child(4) {
+  stop-color: var(--snake-a);
+}
+
+@keyframes win-stop {
+  0%,
+  100% {
+    stop-color: var(--win);
+  }
+  25% {
+    stop-color: var(--snake-a);
+  }
+  50% {
+    stop-color: var(--b-goal);
+  }
+  75% {
+    stop-color: var(--snake-b);
+  }
+}
+
 .win-snake path {
   fill: none;
-  stroke: var(--snake-a);
   stroke-width: 11;
   stroke-linecap: round;
   stroke-dasharray: 640;
@@ -1641,7 +1675,6 @@ button.score-dot::after {
 }
 
 .win-snake ellipse {
-  fill: var(--snake-a);
   opacity: 0;
   animation: snake-head 0.3s ease 0.7s forwards;
 }
