@@ -1,14 +1,16 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { RotateCcw, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
+import { buzz } from "@/game/buzz"
 import { fairInt, rollDie } from "@/game/die"
-import { initialState, reducer } from "@/game/machine"
+import { initialState, lastRoll, reducer, turnKey } from "@/game/machine"
 import { DEFAULT_THEME, toTheme, type ThemeId } from "@/game/themes"
 import { useFriends } from "@/lib/account/friends"
 import { resultFor } from "@/lib/account/profile"
 import { useAccount } from "@/lib/account/use-account"
 import { useFinishedGame } from "./finished"
 import { useLook } from "./look"
+import { clearInvite, invitedRoom } from "./invite"
 import { LeaveButton, SureButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
 import { NavBar, People, type Page } from "./People"
@@ -119,6 +121,15 @@ export function SaapSeedhi() {
   const { profile } = account
   const friends = useFriends(account.status === "ready")
   const [page, setPage] = useState<Page>("home")
+  const enterRoom = (room: { code: string; name: string; host: boolean }) => {
+    clearInvite()
+    try {
+      writeRoom(room)
+    } catch {
+      /* private mode */
+    }
+    setLink(room)
+  }
   const reduceRef = useRef(false)
   const playedRef = useRef(0)
   const starterRef = useRef(0)
@@ -141,7 +152,15 @@ export function SaapSeedhi() {
 
   useEffect(() => {
     const saved = readRoom()
-    if (saved) setLink(saved)
+    const code = invitedRoom()
+    if (!code || saved?.code === code) {
+      clearInvite()
+      if (saved) setLink(saved)
+      return
+    }
+    const name = rememberedName()
+    if (name && !/^Player \d$/.test(name)) enterRoom({ code, name, host: false })
+    else setPicking(true)
   }, [])
 
   useEffect(() => {
@@ -214,6 +233,7 @@ export function SaapSeedhi() {
     for (const cue of fresh) {
       if (cue.kind === "note") continue
       playCue(cue.kind)
+      if (cue.kind === "snake" || cue.kind === "win") buzz(cue.kind)
     }
   }, [state.cues, sound])
 
@@ -227,6 +247,12 @@ export function SaapSeedhi() {
 
   const current = state.players[state.current]
   const canRoll = state.phase.type === "turn" && current?.kind === "human"
+
+  // On a shared phone everyone is watching already. Buzz only for someone playing alone against bots.
+  const myTurn = canRoll && state.players.filter((player) => player.kind === "human").length === 1 ? turnKey(state) : null
+  useEffect(() => {
+    if (myTurn && sound) buzz("turn")
+  }, [myTurn])
 
   useEffect(() => {
     if (state.phase.type !== "turn" || current?.kind !== "house") return
@@ -251,7 +277,7 @@ export function SaapSeedhi() {
     return () => window.removeEventListener("keydown", onKey)
   }, [canRoll])
 
-  const dieValue = state.phase.type === "rolling" ? state.phase.value : lastDie(state.cues)
+  const rolled = lastRoll(state)
 
   if (booting) return <Splash look={look} mode={mode} onSkip={() => setBooting(false)} />
 
@@ -290,17 +316,16 @@ export function SaapSeedhi() {
           {picking ? (
             <OnlineEntry
               tools={tools}
-              onBack={() => setPicking(false)}
+              invited={invitedRoom()}
+              onBack={() => {
+                clearInvite()
+                setPicking(false)
+              }}
               theme={theme}
               onTheme={pickTheme}
               onJoin={(next) => {
                 unlockAudio()
-                try {
-                  writeRoom(next)
-                } catch {
-                  /* private mode */
-                }
-                setLink(next)
+                enterRoom(next)
               }}
             />
           ) : (
@@ -346,12 +371,12 @@ export function SaapSeedhi() {
     <Table
       state={state}
       shake={shake}
-      die={{ value: dieValue, rollKey: diceCueId(state.cues) }}
+      die={{ value: rolled.value, rollKey: rolled.id }}
       action={
         state.phase.type === "won"
           ? { label: "Rematch", onClick: rematch }
           : canRoll
-            ? { label: "Roll", roll: true, onClick: roll }
+            ? { label: "Tap to roll", roll: true, onClick: roll }
             : { label: !animating && current?.kind === "house" ? "Bot rolling" : "Moving" }
       }
       left={<LeaveButton onLeave={() => dispatch({ type: "setup" })} />}
@@ -382,19 +407,4 @@ function SoundButton({ sound, onToggle }: { sound: boolean; onToggle: () => void
       {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
     </button>
   )
-}
-
-function diceCueId(cues: { id: number; kind: string }[]) {
-  for (let i = cues.length - 1; i >= 0; i--) {
-    if (cues[i].kind === "dice") return cues[i].id
-  }
-  return 0
-}
-
-function lastDie(cues: { kind: string; text: string }[]) {
-  for (let i = cues.length - 1; i >= 0; i--) {
-    const match = cues[i].text.match(/rolled (\d)/)
-    if (match) return Number(match[1])
-  }
-  return 1
 }

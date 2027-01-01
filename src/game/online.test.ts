@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import { applyNet, isMyTurn, normalizeCode, parseWire, playSameRoll, playersFromPeers } from "./online.ts"
-import { initialState, reducer } from "./machine.ts"
+import { initialState, lastRoll, reducer, turnKey, type GameState } from "./machine.ts"
 
 describe("online seats", () => {
   it("orders players by id and caps the table at six", () => {
@@ -107,12 +107,67 @@ describe("online sync", () => {
       phase: { type: "rolling", value: 4, elapsed: 0.1 },
       banner: "Ada's roll",
       cue: { id: 3, kind: "dice" },
-      face: 4,
+      roll: { id: 3, value: 4 },
     })
     assert.equal(motion?.t, "motion")
     if (motion?.t === "motion") {
       assert.deepEqual(motion.cue, { id: 3, kind: "dice" })
-      assert.equal(motion.face, 4)
+      assert.deepEqual(motion.roll, { id: 3, value: 4 })
     }
+  })
+})
+
+describe("the die on every phone", () => {
+  const begin = () =>
+    reducer(initialState(), {
+      type: "start",
+      players: playersFromPeers({ id: "a", name: "Ada" }, [{ id: "b", name: "Bo" }]),
+      exact: true,
+    })
+  const settle = (state: GameState) => {
+    let next = state
+    for (let i = 0; i < 400 && next.phase.type !== "turn" && next.phase.type !== "won"; i++) next = reducer(next, { type: "tick", dt: 0.05, fast: false })
+    return next
+  }
+
+  it("shows the number that was rolled and a new id for every roll", () => {
+    let state = begin()
+    const ids = new Set<number>()
+    for (const value of [4, 6, 6, 2, 1, 5]) {
+      state = reducer(state, { type: "roll", value })
+      assert.equal(lastRoll(state).value, value)
+      state = settle(state)
+      assert.equal(lastRoll(state).value, value)
+      ids.add(lastRoll(state).id)
+    }
+    assert.equal(ids.size, 6)
+  })
+
+  it("never reuses an id after a rematch", () => {
+    const played = settle(reducer(begin(), { type: "roll", value: 4 }))
+    const before = lastRoll(played).id
+    const again = reducer(reducer(played, { type: "rematch" }), { type: "roll", value: 2 })
+    assert.ok(lastRoll(again).id > before)
+  })
+
+  it("rolls the die before the piece moves, even without animation", () => {
+    const rolling = reducer(reducer(begin(), { type: "roll", value: 4 }), { type: "tick", dt: 0.05, fast: true })
+    assert.equal(rolling.phase.type, "rolling")
+  })
+
+  it("names the extra roll after a six as a new turn", () => {
+    const first = begin()
+    const second = settle(reducer(first, { type: "roll", value: 6 }))
+    assert.equal(second.current, first.current)
+    assert.notEqual(turnKey(second), turnKey(first))
+  })
+})
+
+describe("reactions", () => {
+  it("accepts only the known ones", () => {
+    const good = { t: "react", id: "x1", by: "a", emoji: "🐍" }
+    assert.deepEqual(parseWire(good), good)
+    assert.equal(parseWire({ ...good, emoji: "<b>" }), null)
+    assert.equal(parseWire({ t: "react", emoji: "🐍" }), null)
   })
 })

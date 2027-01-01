@@ -55,15 +55,15 @@ const Ground = memo(function Ground() {
           </g>
         )
       })}
-      <g fontFamily="var(--font-sans)" fontSize="27" fontWeight="600" fill="var(--b-num)" stroke="var(--b1)" strokeWidth="5" strokeLinejoin="round" paintOrder="stroke">
+      <g fontFamily="var(--font-sans)" fontSize="32" fontWeight="600" fill="var(--b-num)" stroke="var(--b1)" strokeWidth="5" strokeLinejoin="round" paintOrder="stroke">
         {SQUARES.map((n) => {
           const at = squareOrigin(n)
           return n === 100 ? (
-            <text key={n} x={at.x + 8} y={at.y + 29} fill="var(--b-goal-ink)" stroke="none">
+            <text key={n} x={at.x + 7} y={at.y + 32} fill="var(--b-goal-ink)" stroke="none">
               {n}
             </text>
           ) : (
-            <text key={n} x={at.x + 8} y={at.y + 29}>
+            <text key={n} x={at.x + 7} y={at.y + 32}>
               {n}
             </text>
           )
@@ -93,11 +93,14 @@ const Ground = memo(function Ground() {
 })
 
 export function Board({ players, active, mover, shake, champion = false }: Props) {
+  // Whoever's turn it is goes on top, so a shared square never hides them.
+  const order = players.map((_, index) => index).sort((a, b) => Number(a === active) - Number(b === active))
   return (
     <div className={shake ? "board-frame board-shake" : "board-frame"}>
       <svg viewBox="14 14 968 1020" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Snakes and ladders board, squares 1 to 100">
         <Ground />
-        {players.map((player, index) => {
+        {order.map((index) => {
+          const player = players[index]!
           const moving = mover?.index === index
           const base =
             moving && mover ? mover.point : player.pos === 0 ? porchPoint(index, players.length) : squareCenter(player.pos)
@@ -115,6 +118,7 @@ export function Board({ players, active, mover, shake, champion = false }: Props
           const color = `var(--color-seat-${player.seat})`
           return (
             <g key={`${index}-${player.seat}`} className={won ? "winner-piece" : undefined}>
+              {on && !won ? <circle className="piece-glow" cx={point.x} cy={point.y} r={radius + (porch ? 13 : 20)} fill={color} /> : null}
               {on ? <circle cx={point.x} cy={point.y} r={radius + 9} fill="none" stroke={color} strokeWidth="5" /> : null}
               <circle cx={point.x} cy={point.y} r={radius} fill={color} stroke="var(--b1)" strokeWidth="5" />
               <text

@@ -13,6 +13,8 @@ export interface P2PRoomHandle {
   room: string
   peers: PeerInfo[]
   joined: boolean
+  /** All the places were taken before this player came. */
+  full: boolean
   mic: boolean
   setMic: (on: boolean) => void
   muted: string[]
@@ -42,6 +44,7 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
   const [selfId] = useState(() => (host ? hostPeerId(room) : guestId()))
   const [peers, setPeers] = useState<PeerInfo[]>([])
   const [joined, setJoined] = useState(false)
+  const [full, setFull] = useState(false)
   const [mic, setMicState] = useState(false)
   const [muted, setMuted] = useState<string[]>([])
   const meshRef = useRef<PeerMesh | null>(null)
@@ -54,6 +57,7 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
       host,
       selfId,
       onPeersChanged: setPeers,
+      onFull: setFull,
       onJoined: () => setJoined(true),
       onMic: setMicState,
       onMessage: (from, data) => {
@@ -88,5 +92,5 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
     }
   }, [])
 
-  return { selfId, room, peers, joined, mic, setMic, muted, toggleMute, setSeat, broadcast, send, onMessage }
+  return { selfId, room, peers, joined, full, mic, setMic, muted, toggleMute, setSeat, broadcast, send, onMessage }
 }

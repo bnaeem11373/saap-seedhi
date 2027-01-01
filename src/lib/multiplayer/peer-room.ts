@@ -14,6 +14,9 @@ const DIRECT: RTCIceServer[] = [
 ]
 /** How long joining waits for the relay. A pass that comes later still covers the next call. */
 const RELAY_WAIT_MS = 1500
+/** Everyone who can play at once, the host included. */
+const ROOM_SIZE = 6
+
 /** Passes last six hours, so a long game gets a new one in time. */
 const RELAY_FRESH_MS = 5 * 60 * 60_000
 const RELAY_RETRY_MS = 5 * 60_000
@@ -31,6 +34,8 @@ export interface PeerMeshOptions {
   name: string
   host: boolean
   selfId: string
+  /** Told to a guest: whether all the places were taken before they came. */
+  onFull?: (full: boolean) => void
   onPeersChanged?: (peers: PeerInfo[]) => void
   onMessage?: (from: string, data: unknown) => void
   onJoined?: () => void
@@ -59,6 +64,8 @@ export class PeerMesh {
   private readonly calls = new Map<string, { call: MediaConnection; mine: boolean; at: number }>()
   /** Everyone on the host's list, so guests can call each other even if they never hear each other's hello. */
   private members = new Set<string>()
+  /** Guests in the order they first came. Kept when someone drops out, so they get their place back. */
+  private arrivals: string[] = []
   private readonly grace = new Map<string, ReturnType<typeof setTimeout>>()
   private readonly speakers = new Map<string, HTMLAudioElement>()
   private stream: MediaStream | null = null
@@ -372,6 +379,7 @@ export class PeerMesh {
       this.sawRoster = true
       this.members = new Set(msg.peers.filter((peer) => peer.connectionState === "connected").map((peer) => peer.id))
       this.callEveryone()
+      this.opts.onFull?.(msg.peers.length >= ROOM_SIZE && !msg.peers.some((peer) => peer.id === this.opts.selfId))
       this.opts.onPeersChanged?.(
         msg.peers
           .filter((peer) => peer.id !== this.opts.selfId)
@@ -388,6 +396,7 @@ export class PeerMesh {
     }
     if (msg.t === "bye") {
       this.far.delete(msg.id || id)
+      this.arrivals = this.arrivals.filter((item) => item !== (msg.id || id))
       this.drop(msg.id || id)
       return
     }
@@ -439,8 +448,13 @@ export class PeerMesh {
   }
 
   private emitPeers() {
-    const peers = this.listedPeers()
+    const everyone = this.listedPeers()
     if (this.opts.host) {
+      for (const peer of everyone) if (!this.arrivals.includes(peer.id)) this.arrivals.push(peer.id)
+      // Places go to whoever came first, so a latecomer can never push a player out.
+      const peers = everyone
+        .sort((a, b) => this.arrivals.indexOf(a.id) - this.arrivals.indexOf(b.id))
+        .slice(0, ROOM_SIZE - 1)
       const roster = [
         { id: this.opts.selfId, name: this.opts.name, seat: this.seat || undefined, connectionState: "connected" as const },
         ...peers.map((peer) => ({ id: peer.id, name: peer.name, seat: peer.seat, connectionState: peer.connectionState })),
@@ -454,7 +468,7 @@ export class PeerMesh {
       return
     }
     if (this.sawRoster) return
-    this.opts.onPeersChanged?.(peers)
+    this.opts.onPeersChanged?.(everyone)
   }
 
   private listedPeers() {

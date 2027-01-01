@@ -26,6 +26,14 @@ Two to six players on one screen, or online with a room code. Mark a seat **Bot*
 
 Wins, sound, and the exact-finish setting stay in the browser (`localStorage` key `saap-seedhi-v1`).
 
+## Playing online
+
+- **Invite friends** shares a link such as `…/saap-seedhi/?room=AB12`. It opens straight into the room, and asks for a name first if the phone has none. Six can play; anyone after that can only watch, and places go to whoever came first.
+- The host's phone rolls the die for everyone and runs the game. Each roll has its own number, so every phone spins once per roll and stops on the same face.
+- A player who hasn't rolled after 20 seconds gets rolled for. The last 10 seconds count down under the die.
+- Reactions appear over the board on every phone.
+- Phones buzz on your turn, on a snake and on a win, unless the sound is off. iPhones don't let web pages vibrate.
+
 ## Accounts
 
 There are three looks (Flip side, Garden, Block print), each in light and dark. A new player gets Garden and follows the phone's light or dark setting. Names and ids are in `src/game/themes.ts`, colors in `src/styles.css`, and the splash and start screen art in `src/components/saap/Splash.tsx`. All three share one layout, so a look changes only colors, fonts, corners and art.

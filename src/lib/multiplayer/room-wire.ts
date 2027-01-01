@@ -57,12 +57,16 @@ export class RoomWire {
     this.closed = true
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
-    for (const relay of this.relays) relay.close()
+    // Sending takes a moment, and the last message says that this player left.
+    const relays = this.relays
     this.relays = []
+    setTimeout(() => {
+      for (const relay of relays) relay.close()
+    }, 500)
   }
 
   private take(event: Event) {
-    if (this.seen.has(event.id)) return
+    if (this.closed || this.seen.has(event.id)) return
     this.seen.add(event.id)
     this.onMessage(event.content)
   }

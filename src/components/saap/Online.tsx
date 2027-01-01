@@ -1,8 +1,9 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react"
 import { ChevronLeft, Mic, MicOff, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
+import { buzz } from "@/game/buzz"
 import { fairInt, rollDie } from "@/game/die"
-import { initialState, reducer, type GameState, type Player } from "@/game/machine"
+import { initialState, lastRoll, reducer, turnKey, type GameState, type Player } from "@/game/machine"
 import {
   applyNet,
   isMyTurn,
@@ -10,35 +11,50 @@ import {
   normalizeCode,
   parseWire,
   playersFromPeers,
+  type Reaction,
   type SoundCue,
   type Wire,
 } from "@/game/online"
 import type { Seat } from "@/game/rules"
+import { hostPeerId } from "@/lib/multiplayer/peer-room"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
 import type { ThemeId } from "@/game/themes"
 import { resultFor } from "@/lib/account/profile"
 import { useFinishedGame } from "./finished"
+import { inviteAddress } from "./invite"
 import { LeaveButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
 import { LookRow } from "./LookPicker"
+import { ReactButton, ReactionLayer, useReactions } from "./Reactions"
 import { ColorDot } from "./Setup"
+import { ShareButton } from "./ShareButton"
 import { Table } from "./Table"
+
+/** Someone who hasn't rolled by then gets rolled for, so one person can't hold up the game. */
+const TURN_SECONDS = 20
+const WARN_SECONDS = 10
+/** How long a tap waits for the host before the player may tap again. */
+const ASK_MS = 3000
+const REACT_GAP_MS = 400
 
 export function OnlineEntry({
   tools,
+  invited,
   onBack,
   onJoin,
   theme,
   onTheme,
 }: {
   tools: ReactNode
+  /** The room code from an invite link. */
+  invited: string | null
   onBack: () => void
   onJoin: (room: { code: string; name: string; host: boolean }) => void
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
 }) {
   const [name, setName] = useState(rememberedName)
-  const [code, setCode] = useState("")
+  const [code, setCode] = useState(invited ?? "")
   const readyName = name.trim().slice(0, 16)
   const readyCode = normalizeCode(code)
 
@@ -60,8 +76,8 @@ export function OnlineEntry({
       </div>
       <div className="screen-body">
         <div>
-          <h1 className="text-[2.35rem]">Play a friend</h1>
-          <p className="text-muted">Host a room and read them the code, or join theirs.</p>
+          <h1 className="text-[2.35rem]">{invited ? "You’re invited" : "Play a friend"}</h1>
+          <p className="text-muted">{invited ? "Type your name to join the room." : "Host a room and share the link, or join theirs."}</p>
         </div>
         <label className="flex flex-col gap-1.5">
           <span className="font-semibold">Your name</span>
@@ -69,6 +85,7 @@ export function OnlineEntry({
             className="field"
             value={name}
             maxLength={16}
+            autoFocus={invited !== null}
             onChange={(event) => {
               setName(event.target.value)
               rememberName(event.target.value)
@@ -77,7 +94,7 @@ export function OnlineEntry({
         </label>
         <button
           type="button"
-          className="btn"
+          className={invited ? "btn hidden" : "btn"}
           disabled={!readyName}
           onClick={() => {
             unlockAudio()
@@ -99,7 +116,7 @@ export function OnlineEntry({
               autoComplete="off"
               onChange={(event) => setCode(normalizeCode(event.target.value))}
             />
-            <button type="submit" className="btn btn-soft px-7" disabled={!readyName || readyCode.length < 4}>
+            <button type="submit" className={invited ? "btn px-7" : "btn btn-soft px-7"} disabled={!readyName || readyCode.length < 4}>
               Join
             </button>
           </div>
@@ -159,12 +176,15 @@ function Match({
   const [sound, setSound] = useState(true)
   const [shake, setShake] = useState(false)
   const stateRef = useRef(state)
-  const seqRef = useRef(0)
+  // Starts from the clock, so guests still listen to a host who refreshed the page.
+  const seqRef = useRef(Date.now())
   const seenRef = useRef(0)
   const heardRef = useRef(new Set<number>())
   const soundRef = useRef(true)
-  const reduceRef = useRef(false)
-  const [netRoll, setNetRoll] = useState<{ id: number; value: number } | null>(null)
+  const [netRoll, setNetRoll] = useState({ id: 0, value: 1 })
+  const [asked, setAsked] = useState<string | null>(null)
+  const reactions = useReactions()
+  const reactedRef = useRef(0)
   const syncedRef = useRef(new Set<string>())
   const starterRef = useRef(0)
   // Start with the account's favorite color until they pick another one in the lobby.
@@ -189,17 +209,8 @@ function Match({
     if (cue.kind === "dice" || cue.kind === "snake" || cue.kind === "ladder" || cue.kind === "win" || cue.kind === "bust") {
       playCue(cue.kind)
     }
+    if (cue.kind === "snake" || cue.kind === "win") buzz(cue.kind)
   }
-
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)")
-    const apply = () => {
-      reduceRef.current = media.matches
-    }
-    apply()
-    media.addEventListener("change", apply)
-    return () => media.removeEventListener("change", apply)
-  }, [])
 
   const animating =
     state.phase.type === "rolling" || state.phase.type === "walking" || state.phase.type === "riding"
@@ -212,7 +223,8 @@ function Match({
       const raw = (now - last) / 1000
       last = now
       const dt = raw > 0.25 ? raw : Math.min(0.05, raw)
-      dispatch({ type: "tick", dt, fast: reduceRef.current, coast: !host })
+      // Never fast: the host sets the pace for everyone, so one phone's motion setting must not cut a roll short.
+      dispatch({ type: "tick", dt, fast: false, coast: !host })
       frame = requestAnimationFrame(loop)
     }
     frame = requestAnimationFrame(loop)
@@ -248,7 +260,7 @@ function Match({
         phase: current.phase,
         banner: current.banner,
         cue: audibleCue(current),
-        face: dieFace(current),
+        roll: lastRoll(current),
       } satisfies Wire)
     }
     sendMotion()
@@ -274,8 +286,12 @@ function Match({
     return net.onMessage((from, data) => {
       const msg = parseWire(data)
       if (!msg) return
+      if (msg.t === "react") {
+        reactions.show(msg.id, msg.by, msg.emoji)
+        return
+      }
       if (host) {
-        if (msg.t !== "roll") return
+        if (msg.t !== "roll" || (msg.turn !== undefined && msg.turn !== turnKey(stateRef.current))) return
         const current = stateRef.current
         const player = current.players[current.current]
         if (current.phase.type === "turn" && player?.id === from && player.kind === "human") {
@@ -283,18 +299,18 @@ function Match({
         }
         return
       }
-      if (!host && msg.t === "motion" && msg.cue?.kind === "dice" && typeof msg.face === "number") {
-        const id = msg.cue.id
-        const value = msg.face
-        setNetRoll((prev) => (prev && prev.id === id && prev.value === value ? prev : { id, value }))
-      }
-      if (!host && msg.t === "motion" && msg.cue) hear(msg.cue)
+      // A message that took a slower road can arrive after newer ones. Using it would spin the die again.
+      if (msg.t === "roll" || msg.seq <= seenRef.current) return
+      const rolled = msg.t === "state" ? lastRoll(msg.state) : msg.roll
+      if (rolled) setNetRoll((prev) => (prev.id === rolled.id && prev.value === rolled.value ? prev : rolled))
+      if (msg.t === "state" && lastRoll(msg.state).id === 0) heardRef.current.clear()
+      if (msg.t === "motion" && msg.cue) hear(msg.cue)
       const next = applyNet(stateRef.current, seenRef.current, msg)
       if (!next) return
       seenRef.current = next.seen
       dispatch({ type: "sync", state: next.state })
     })
-  }, [host, net.onMessage])
+  }, [host, net.onMessage, reactions.show])
 
   useEffect(() => {
     const arm = () => unlockAudio()
@@ -350,10 +366,9 @@ function Match({
   const lobby = state.phase.type === "setup"
   const mine = isMyTurn(state, net.selfId)
   const connected = net.peers.filter((peer) => peer.connectionState === "connected")
-  const roster = playersFromPeers(
-    { id: net.selfId, name, seat: claim ?? undefined },
-    net.peers.map((peer) => ({ id: peer.id, name: peer.name, seat: peer.seat })),
-  )
+  const others = net.peers.map((peer) => ({ id: peer.id, name: peer.name, seat: peer.seat }))
+  const self = { id: net.selfId, name, seat: claim ?? undefined }
+  const roster = net.full && others[0] ? playersFromPeers(others[0], others.slice(1)) : playersFromPeers(self, others)
 
   useEffect(() => {
     if (!host || state.phase.type !== "turn") return
@@ -371,14 +386,29 @@ function Match({
       state: { ...state, players, current, phase: { type: "turn" }, banner: `${players[current]?.name ?? "Player"} to play` },
     })
   }, [host, roster, state])
-  const localRollId = diceCueId(state)
-  const rollKey = Math.max(localRollId, netRoll?.id ?? 0)
-  const dieValue =
-    state.phase.type === "rolling"
-      ? state.phase.value
-      : netRoll && netRoll.id > localRollId
-        ? netRoll.value
-        : lastDie(state)
+  const rolled = host ? lastRoll(state) : netRoll
+
+  const turn = state.phase.type === "turn" && current?.kind === "human" ? turnKey(state) : null
+  const secondsLeft = useSecondsLeft(turn)
+
+  useEffect(() => {
+    if (!host || !turn) return
+    const timer = window.setTimeout(() => {
+      if (turnKey(stateRef.current) === turn) dispatch({ type: "roll", value: rollDie() })
+    }, TURN_SECONDS * 1000)
+    return () => window.clearTimeout(timer)
+  }, [host, turn])
+
+  useEffect(() => {
+    if (mine && soundRef.current) buzz("turn")
+  }, [mine, turn])
+
+  useEffect(() => {
+    if (!asked) return
+    const timer = window.setTimeout(() => setAsked(null), ASK_MS)
+    return () => window.clearTimeout(timer)
+  }, [asked])
+  const asking = asked !== null && asked === turn
 
   const start = () => {
     if (!host || roster.length < 2) return
@@ -395,7 +425,18 @@ function Match({
       dispatch({ type: "roll", value: rollDie() })
       return
     }
-    net.send({ t: "roll" } satisfies Wire)
+    if (!mine || !turn || asking) return
+    setAsked(turn)
+    net.send({ t: "roll", turn } satisfies Wire)
+  }
+
+  const react = (emoji: Reaction) => {
+    const now = Date.now()
+    if (now - reactedRef.current < REACT_GAP_MS) return
+    reactedRef.current = now
+    const id = `${net.selfId}-${now}`
+    reactions.show(id, net.selfId, emoji)
+    net.send({ t: "react", id, by: net.selfId, emoji } satisfies Wire)
   }
 
   const soundButton = (
@@ -432,8 +473,22 @@ function Match({
               <h1 className="text-[3.4rem] tracking-[0.12em]" data-testid="room-code">
                 {code}
               </h1>
-              <p className="text-muted">{net.joined ? `${roster.length} of 6 here. Others can still join.` : "Connecting…"}</p>
+              <p className="text-muted">
+                {!net.joined
+                  ? "Connecting…"
+                  : net.full
+                    ? "This room is full, but you can watch."
+                  : host || net.peers.some((peer) => peer.id === hostPeerId(code))
+                    ? `${roster.length} of 6 here. Others can still join.`
+                    : "Looking for this room. The host needs to have it open."}
+              </p>
             </div>
+            <ShareButton
+              className="btn btn-invite"
+              label="Invite friends"
+              text="Play Saap Seedhi with me. Tap to join my room:"
+              url={inviteAddress(code)}
+            />
             <ul className="card">
               {roster.map((player) => {
                 const peer = net.peers.find((item) => item.id === player.id)
@@ -492,28 +547,35 @@ function Match({
       state={state}
       shake={shake}
       selfId={net.selfId}
-      die={{ value: dieValue, rollKey }}
+      die={{ value: rolled.value, rollKey: rolled.id, waiting: asking }}
       action={
         state.phase.type === "won"
           ? host
             ? { label: "Rematch", onClick: rematch }
             : { label: "Waiting for host" }
-          : mine && !animating
-            ? { label: "Roll", roll: true, onClick: roll }
-            : { label: animating ? "Moving" : "Waiting" }
+          : animating || asking
+            ? { label: state.phase.type === "rolling" || asking ? "Rolling" : "Moving" }
+            : mine
+              ? { label: secondsLeft ? `Tap to roll · ${secondsLeft}` : "Tap to roll", roll: true, onClick: roll }
+              : { label: secondsLeft ? `Rolls in ${secondsLeft}` : "Waiting" }
       }
       left={
         <>
           <LeaveButton onLeave={onLeave} />
-          <span className="truncate text-muted">Room {code}</span>
+          <span className="shrink-0 text-muted">
+            <span className="max-[24rem]:hidden">Room </span>
+            {code}
+          </span>
         </>
       }
       right={
         <>
+          <ReactButton onPick={react} />
           {soundButton}
           {micButton}
         </>
       }
+      overlay={<ReactionLayer shown={reactions.shown} players={state.players} selfId={net.selfId} />}
       extra={(player) =>
         player.id && player.id !== net.selfId && player.kind !== "house" ? (
           <QuietButton muted={net.muted.includes(player.id)} toggle={() => player.id && net.toggleMute(player.id)} />
@@ -521,6 +583,22 @@ function Match({
       }
     />
   )
+}
+
+/** Counts down the end of a turn. Null until the last few seconds. */
+function useSecondsLeft(turn: string | null): number | null {
+  const [left, setLeft] = useState<number | null>(null)
+  useEffect(() => {
+    setLeft(null)
+    if (!turn) return
+    const ends = Date.now() + TURN_SECONDS * 1000
+    const timer = window.setInterval(() => {
+      const seconds = Math.ceil((ends - Date.now()) / 1000)
+      setLeft(seconds > WARN_SECONDS ? null : Math.max(1, seconds))
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [turn])
+  return turn ? left : null
 }
 
 function QuietButton({ muted, toggle }: { muted: boolean; toggle: () => void }) {
@@ -554,18 +632,6 @@ function MicButton({ on, toggle }: { on: boolean; toggle: () => void }) {
   )
 }
 
-function diceCueId(state: GameState) {
-  for (let i = state.cues.length - 1; i >= 0; i--) {
-    if (state.cues[i].kind === "dice") return state.cues[i].id
-  }
-  return 0
-}
-
-function dieFace(state: GameState) {
-  if (state.phase.type === "rolling") return state.phase.value
-  return lastDie(state)
-}
-
 function audibleCue(state: GameState): SoundCue | null {
   for (let i = state.cues.length - 1; i >= 0; i--) {
     const cue = state.cues[i]
@@ -574,13 +640,4 @@ function audibleCue(state: GameState): SoundCue | null {
     }
   }
   return null
-}
-
-function lastDie(state: GameState) {
-  if (state.phase.type === "rolling") return state.phase.value
-  for (let i = state.cues.length - 1; i >= 0; i--) {
-    const match = state.cues[i].text.match(/rolled (\d)/)
-    if (match) return Number(match[1])
-  }
-  return 1
 }

@@ -12,7 +12,8 @@ export type Player = {
 
 export type CueKind = "dice" | "note" | "bust" | "snake" | "ladder" | "win"
 
-export type Cue = { id: number; kind: CueKind; text: string }
+/** Ids only ever go up, also from one game to the next. A dice cue carries the number rolled. */
+export type Cue = { id: number; kind: CueKind; text: string; value?: number }
 
 export type Phase =
   | { type: "setup" }
@@ -68,9 +69,30 @@ export function initialState(): GameState {
   }
 }
 
-function pushCue(state: GameState, kind: CueKind, text: string, banner?: string): GameState {
-  const id = (state.cues.at(-1)?.id ?? 0) + 1
-  const cues = [...state.cues, { id, kind, text }].slice(-24)
+function lastCueId(state: GameState) {
+  return state.cues.at(-1)?.id ?? 0
+}
+
+/** Clears the last game's cues but keeps counting, so a rematch never reuses an id that was already heard. */
+function freshCues(state: GameState): Cue[] {
+  return state.cues.length > 0 ? [{ id: lastCueId(state) + 1, kind: "note", text: "" }] : []
+}
+
+/** The latest roll. Every phone spins its die once for each id and stops on the value. */
+export function lastRoll(state: GameState): { id: number; value: number } {
+  const cue = [...state.cues].reverse().find((item) => item.kind === "dice")
+  return { id: cue?.id ?? 0, value: cue?.value ?? 1 }
+}
+
+/** Names one chance to roll. It changes with every turn, and again for the extra roll after a six. */
+export function turnKey(state: GameState): string {
+  return `${state.current}:${lastCueId(state)}`
+}
+
+function pushCue(state: GameState, kind: CueKind, text: string, banner?: string, value?: number): GameState {
+  const id = lastCueId(state) + 1
+  const cue: Cue = value === undefined ? { id, kind, text } : { id, kind, text, value }
+  const cues = [...state.cues, cue].slice(-24)
   return {
     ...state,
     cues,
@@ -304,7 +326,7 @@ export function reducer(state: GameState, action: Action): GameState {
         phase: { type: "turn" },
         exact: action.exact,
         sixes: 0,
-        cues: [],
+        cues: freshCues(state),
         banner: turnBanner(players[current]),
       }
       return next
@@ -316,17 +338,20 @@ export function reducer(state: GameState, action: Action): GameState {
         { ...state, phase: { type: "rolling", value, elapsed: 0 } },
         "dice",
         "",
+        undefined,
+        value,
       )
     }
     case "tick": {
       if (action.coast) return coastPhase(state, action.dt)
       const phase = state.phase
       if (phase.type !== "rolling" && phase.type !== "walking" && phase.type !== "riding") return state
-      if (action.dt > 0.8 || action.fast) return snap(state)
+      // Even without animation the die is rolled first, so the piece never moves before the number shows.
+      if (action.dt > 0.8 || (action.fast && phase.type !== "rolling")) return snap(state)
       if (phase.type === "rolling") {
         const elapsed = phase.elapsed + action.dt
         if (elapsed < ROLL_TIME) return { ...state, phase: { ...phase, elapsed } }
-        return finishRolling(state, phase.value, false)
+        return finishRolling(state, phase.value, action.fast)
       }
       if (phase.type === "walking") {
         const glide = Math.min(1.6, Math.max(0.55, phase.path.length * 0.18)) / phase.path.length
@@ -362,7 +387,7 @@ export function reducer(state: GameState, action: Action): GameState {
         current,
         phase: { type: "turn" },
         sixes: 0,
-        cues: [],
+        cues: freshCues(state),
         banner: turnBanner(players[current]),
       }
     }

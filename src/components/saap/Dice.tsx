@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 const PIPS: Record<number, number[]> = {
   1: [4],
@@ -9,40 +9,76 @@ const PIPS: Record<number, number[]> = {
   6: [0, 2, 3, 5, 6, 8],
 }
 
+const SPIN_MS = 780
+/** How long the number stays up before the next roll may spin. */
+const SHOW_MS = 200
+
 type Props = {
   value: number
-  spinning: boolean
+  /** Changes once per roll. */
   rollKey: number
+  /** Asked for a roll and not heard back yet. */
+  waiting: boolean
+  /** The die is in the air right now. */
+  live: boolean
 }
 
-export function Dice({ value, spinning, rollKey }: Props) {
-  const face = value >= 1 && value <= 6 ? value : 1
-  const [held, setHeld] = useState(false)
-  const [tick, setTick] = useState(face)
-  const rolling = spinning || held
+/** Rolls still to play, the one on the die first. */
+type Play = { rolls: number[]; landed: boolean }
+
+const IDLE: Play = { rolls: [], landed: false }
+
+/**
+ * Every roll spins for its full time and then stops on its own number. On a slow connection the next roll can
+ * arrive before the last one has finished, so they wait their turn.
+ */
+export function Dice({ value, rollKey, waiting, live }: Props) {
+  const [play, setPlay] = useState(IDLE)
+  const [tick, setTick] = useState(value)
+  const [landed, setLanded] = useState(false)
+  // A roll that had already finished when the screen opened has been seen. One still in the air has not.
+  const lastKey = useRef(live ? 0 : rollKey)
+  const current = play.rolls[0]
+  const playing = current !== undefined
+  const rolling = playing ? !play.landed : waiting
+
+  // Before the screen is drawn, so the number never shows ahead of its spin.
+  useLayoutEffect(() => {
+    if (rollKey === lastKey.current) return
+    lastKey.current = rollKey
+    // A new game goes back to 0, which is not a roll.
+    setPlay((now) => (rollKey ? { ...now, rolls: [...now.rolls, value] } : IDLE))
+  }, [rollKey, value])
 
   useEffect(() => {
-    if (!rollKey) return
-    setHeld(true)
-    const timer = window.setTimeout(() => setHeld(false), 780)
+    if (!playing) return
+    const timer = window.setTimeout(
+      () => setPlay((now) => (now.landed ? { rolls: now.rolls.slice(1), landed: false } : { ...now, landed: true })),
+      play.landed ? SHOW_MS : SPIN_MS,
+    )
     return () => window.clearTimeout(timer)
-  }, [rollKey])
+  }, [playing, play.landed])
 
   useEffect(() => {
-    if (!rolling) {
-      setTick(face)
-      return
-    }
-    const timer = window.setInterval(() => setTick(1 + Math.floor(Math.random() * 6)), 80)
+    if (!rolling) return
+    setLanded(true)
+    // Always a different face from the last, so the die never looks stuck.
+    const turn = () => setTick((now) => 1 + ((now + Math.floor(Math.random() * 5)) % 6))
+    turn()
+    const timer = window.setInterval(turn, 80)
     return () => window.clearInterval(timer)
-  }, [rolling, face])
+  }, [rolling])
 
-  const shown = rolling ? tick : face
+  const shown = rolling ? tick : (current ?? value)
   const on = new Set(PIPS[shown])
 
   return (
     <div className="die-scene">
-      <div className={rolling ? "die-flat is-rolling" : "die-flat"} role="img" aria-label={rolling ? "Die rolling" : `Die showing ${shown}`}>
+      <div
+        className={rolling ? "die-flat is-rolling" : landed ? "die-flat is-landed" : "die-flat"}
+        role="img"
+        aria-label={rolling ? "Die rolling" : `Die showing ${shown}`}
+      >
         <div className="die-pips">
           {Array.from({ length: 9 }, (_, pip) => (
             <span key={pip} className={on.has(pip) ? "pip on" : "pip"} />

@@ -42,10 +42,15 @@ export function isMyTurn(state: GameState, selfId: string): boolean {
 
 export type SoundCue = { id: number; kind: "dice" | "snake" | "ladder" | "win" | "bust" }
 
+export const REACTIONS = ["😂", "😱", "🐍", "👏", "🎉", "😡"] as const
+export type Reaction = (typeof REACTIONS)[number]
+
 export type Wire =
-  | { t: "roll" }
+  /** turn is the chance to roll this tap was for, so a late one can't use up the next. */
+  | { t: "roll"; turn?: string }
+  | { t: "react"; id: string; by: string; emoji: Reaction }
   | { t: "state"; seq: number; state: GameState }
-  | { t: "motion"; seq: number; players: Player[]; phase: Phase; banner: string; cue?: SoundCue | null; face?: number }
+  | { t: "motion"; seq: number; players: Player[]; phase: Phase; banner: string; cue?: SoundCue | null; roll?: { id: number; value: number } }
 
 export function parseWire(data: unknown): Wire | null {
   if (!data || typeof data !== "object") return null
@@ -57,9 +62,17 @@ export function parseWire(data: unknown): Wire | null {
     phase?: Phase
     banner?: string
     cue?: SoundCue | null
-    face?: unknown
+    roll?: { id?: unknown; value?: unknown } | null
+    turn?: unknown
+    id?: unknown
+    by?: unknown
+    emoji?: unknown
   }
-  if (msg.t === "roll") return { t: "roll" }
+  if (msg.t === "roll") return typeof msg.turn === "string" ? { t: "roll", turn: msg.turn } : { t: "roll" }
+  if (msg.t === "react") {
+    const emoji = REACTIONS.find((item) => item === msg.emoji)
+    return emoji && typeof msg.id === "string" && typeof msg.by === "string" ? { t: "react", id: msg.id, by: msg.by, emoji } : null
+  }
   if (msg.t === "state" && typeof msg.seq === "number" && msg.state && Array.isArray(msg.state.players)) {
     return { t: "state", seq: msg.seq, state: msg.state }
   }
@@ -78,10 +91,15 @@ export function parseWire(data: unknown): Wire | null {
       phase: msg.phase,
       banner: msg.banner,
       cue: soundCue(msg.cue),
-      face: typeof msg.face === "number" && msg.face >= 1 && msg.face <= 6 ? msg.face : undefined,
+      roll: diceRoll(msg.roll),
     }
   }
   return null
+}
+
+function diceRoll(roll: { id?: unknown; value?: unknown } | null | undefined) {
+  if (!roll || typeof roll.id !== "number" || typeof roll.value !== "number") return undefined
+  return roll.value >= 1 && roll.value <= 6 ? { id: roll.id, value: roll.value } : undefined
 }
 
 const SOUND_KINDS = new Set(["dice", "snake", "ladder", "win", "bust"])
@@ -92,7 +110,7 @@ function soundCue(cue: SoundCue | null | undefined): SoundCue | null {
 }
 
 export function applyNet(state: GameState, seen: number, msg: Wire): { state: GameState; seen: number } | null {
-  if (msg.t === "roll" || msg.seq <= seen) return null
+  if (msg.t === "roll" || msg.t === "react" || msg.seq <= seen) return null
   if (msg.t === "motion") {
     if (phaseBehind(state.phase, msg.phase)) return null
     return {

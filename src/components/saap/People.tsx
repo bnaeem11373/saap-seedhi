@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
-import { House, Share2, UserRound, Users, X } from "lucide-react"
+import { House, UserRound, Users, X } from "lucide-react"
 import type { Seat } from "@/game/rules"
 import type { Friend, Friends } from "@/lib/account/friends"
 import { cleanHandle, cleanName, isHandle, type Profile } from "@/lib/account/profile"
@@ -9,6 +9,7 @@ import { NameFields, NoAccount, type AccountSettings } from "./Account"
 import { SureButton } from "./Leave"
 import { Sheet } from "./LookPicker"
 import { Token } from "./Setup"
+import { ShareButton } from "./ShareButton"
 
 export type Page = "home" | "friends" | "profile"
 
@@ -331,7 +332,12 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
         </ul>
       ) : null}
 
-      <ShareMine handle={profile.handle} />
+      <ShareButton
+        className="text-btn self-center"
+        label={`Share my username, @${profile.handle}`}
+        text={`Add me on Saap Seedhi. My username is ${profile.handle}.`}
+        url={returnAddress()}
+      />
 
       {open ? (
         <Sheet title={open.name} onClose={() => setOpenHandle(null)}>
@@ -352,29 +358,5 @@ function Who({ friend, note }: { friend: { name: string; handle: string }; note?
       <span className="block truncate font-semibold">{friend.name}</span>
       <span className="block truncate text-sm text-muted">{note ?? `@${friend.handle}`}</span>
     </span>
-  )
-}
-
-function ShareMine({ handle }: { handle: string }) {
-  const [copied, setCopied] = useState(false)
-  const share = async () => {
-    const text = `Add me on Saap Seedhi. My username is ${handle}.`
-    const url = returnAddress()
-    try {
-      if (navigator.share) {
-        await navigator.share({ text, url })
-      } else {
-        await navigator.clipboard.writeText(`${text} ${url}`)
-        setCopied(true)
-      }
-    } catch {
-      /* closed the share sheet */
-    }
-  }
-  return (
-    <button type="button" className="text-btn self-center" onClick={() => void share()}>
-      <Share2 size={18} />
-      {copied ? "Copied" : `Share my username, @${handle}`}
-    </button>
   )
 }

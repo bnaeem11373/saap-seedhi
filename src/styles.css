@@ -421,6 +421,16 @@
   width: auto;
 }
 
+.btn.hidden {
+  display: none;
+}
+
+.btn-invite {
+  gap: 0.6rem;
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+
 .icon-btn,
 .pill-btn {
   display: inline-flex;
@@ -1076,6 +1086,42 @@
   min-height: 1.6rem;
 }
 
+/* Whose turn it is */
+.scores li[data-on] {
+  position: relative;
+}
+
+.scores li[data-on]::before {
+  content: "";
+  position: absolute;
+  inset: -0.1rem -0.5rem;
+  border-radius: min(var(--round), 0.7rem);
+  background: color-mix(in srgb, var(--seat) 20%, transparent);
+  box-shadow: 0 0 0 2px var(--seat), 0 0 14px 1px var(--seat);
+  pointer-events: none;
+  animation: turn-glow 1.3s ease-in-out infinite alternate;
+}
+
+.scores li[data-on] > * {
+  position: relative;
+}
+
+.piece-glow {
+  opacity: 0.5;
+  animation: turn-glow 1.3s ease-in-out infinite alternate;
+  --glow-low: 0.15;
+  --glow-high: 0.55;
+}
+
+@keyframes turn-glow {
+  from {
+    opacity: var(--glow-low, 0.55);
+  }
+  to {
+    opacity: var(--glow-high, 1);
+  }
+}
+
 .score-name {
   flex: 0 1 7rem;
   display: flex;
@@ -1206,7 +1252,7 @@
 }
 
 .die-btn:disabled .die-flat:not(.is-rolling) {
-  opacity: 0.55;
+  opacity: 0.8;
 }
 
 .die-scene {
@@ -1259,18 +1305,112 @@
 }
 
 .die-flat.is-rolling {
-  animation: die-wobble 0.16s linear infinite;
+  /* Two whole turns per roll, so it stops upright. */
+  animation: die-spin 0.39s linear infinite;
 }
 
-@keyframes die-wobble {
+.die-flat.is-landed {
+  animation: die-land 0.24s ease-out;
+}
+
+@keyframes die-spin {
   0% {
-    transform: rotate(-14deg) scale(0.96);
+    transform: rotate(0deg) scale(1);
   }
   50% {
-    transform: rotate(14deg) scale(1.06);
+    transform: rotate(180deg) scale(0.86);
   }
   100% {
-    transform: rotate(-14deg) scale(0.96);
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes die-land {
+  0% {
+    transform: scale(1.16);
+  }
+  60% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Reactions */
+
+.react-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 3.25rem);
+  padding: 0.35rem;
+  border-radius: var(--round);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-line), 0 10px 28px rgb(0 0 0 / 0.22);
+}
+
+.react-menu button {
+  height: 3.25rem;
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.react-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.react-pop {
+  position: absolute;
+  bottom: 12%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: react-rise 2.6s ease-out both;
+}
+
+.react-emoji {
+  font-size: 3.4rem;
+  line-height: 1.1;
+}
+
+.react-name {
+  max-width: 7rem;
+  padding: 0.1rem 0.6rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--seat);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes react-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(1.5rem) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  20% {
+    transform: translateY(-0.5rem) scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-13rem) scale(1);
   }
 }
 
