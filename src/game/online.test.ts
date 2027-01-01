@@ -90,9 +90,9 @@ describe("online sync", () => {
   })
 
   it("lands host and guest on the same square", () => {
-    const { host, guest } = playSameRoll(3)
-    assert.equal(host.players[0].pos, 38)
-    assert.equal(guest.players[0].pos, 38)
+    const { host, guest } = playSameRoll(4)
+    assert.equal(host.players[0].pos, 14)
+    assert.equal(guest.players[0].pos, 14)
     assert.equal(guest.phase.type, host.phase.type)
   })
 

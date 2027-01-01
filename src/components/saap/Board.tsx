@@ -55,6 +55,17 @@ const Ground = memo(function Ground() {
           </g>
         )
       })}
+      {snakes.map((link, index) => {
+        const { d } = snakeCurve(link)
+        const tone = index % 2 ? "b" : "a"
+        return (
+          <g key={link.start} fill="none" strokeLinecap="round">
+            <path d={d} stroke={`var(--snake-${tone})`} strokeWidth="17" />
+            <path d={d} stroke={`var(--snake-${tone}-lt)`} strokeWidth="5" strokeDasharray="1 15" />
+          </g>
+        )
+      })}
+      {/* Above the snakes, so no number is hidden. */}
       <g fontFamily="var(--font-sans)" fontSize="32" fontWeight="600" fill="var(--b-num)" stroke="var(--b1)" strokeWidth="5" strokeLinejoin="round" paintOrder="stroke">
         {SQUARES.map((n) => {
           const at = squareOrigin(n)
@@ -70,17 +81,12 @@ const Ground = memo(function Ground() {
         })}
       </g>
       {snakes.map((link, index) => {
-        const curve = snakeCurve(link)
-        const tone = index % 2 ? "b" : "a"
+        const { head, angle } = snakeCurve(link)
         return (
-          <g key={link.start}>
-            <path d={curve.d} fill="none" stroke={`var(--snake-${tone})`} strokeWidth="17" strokeLinecap="round" />
-            <path d={curve.d} fill="none" stroke={`var(--snake-${tone}-lt)`} strokeWidth="5" strokeLinecap="round" strokeDasharray="1 15" />
-            <g transform={`translate(${curve.head.x} ${curve.head.y}) rotate(${curve.angle})`}>
-              <ellipse cx="-2" cy="0" rx="21" ry="15" fill={`var(--snake-${tone})`} />
-              <circle cx="-8" cy="-7" r="3.6" fill="var(--snake-eye)" />
-              <circle cx="-8" cy="7" r="3.6" fill="var(--snake-eye)" />
-            </g>
+          <g key={link.start} transform={`translate(${head.x} ${head.y}) rotate(${angle})`}>
+            <ellipse cx="-2" cy="0" rx="21" ry="15" fill={`var(--snake-${index % 2 ? "b" : "a"})`} />
+            <circle cx="-8" cy="-7" r="3.6" fill="var(--snake-eye)" />
+            <circle cx="-8" cy="7" r="3.6" fill="var(--snake-eye)" />
           </g>
         )
       })}

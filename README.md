@@ -8,9 +8,12 @@ Two to six players on one screen, or online with a room code. Mark a seat **Bot*
 
 - Pieces start off the board. Count forward from square 1.
 - You only take a ladder or a snake when you **land** on it. Passing over does nothing.
-- A roll of 3 from the start hits the ladder on 3 and climbs to 38.
+- A roll of 1 from the start hits the ladder on 1 and climbs to 38. Landing on 80 climbs straight to 100 and wins.
 - **Exact roll to finish** (on by default): if your roll would pass 100, you stay put. Turn it off and any roll that reaches 100 wins.
-- Ladders start at 3, 12, 23, 36, 49, 62, and 75. Snakes start at 29, 42, 55, 68, 81, 90, and 98.
+- The board is the classic Chutes and Ladders layout:
+  - Ladders: 1→38, 4→14, 9→31, 21→42, 28→84, 36→44, 51→67, 71→91, 80→100.
+  - Snakes: 16→6, 47→26, 49→11, 56→53, 62→19, 64→60, 87→24, 93→73, 95→75, 98→78.
+- Every number on the die is equally likely, for players and bots alike. Who goes first is random, and a rematch starts with the next player.
 
 ## In this repo
 
