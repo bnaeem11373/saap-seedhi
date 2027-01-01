@@ -33,14 +33,16 @@ export type GameState = {
   cues: Cue[]
   banner: string
   wins: Record<string, number>
+  /** Online only: one number for everyone in this game, so their accounts can tell they played it together. */
+  game?: string
 }
 
 export type Action =
   | { type: "hydrate"; exact: boolean; wins: Record<string, number>; name?: string }
-  | { type: "start"; players: Player[]; exact: boolean; first?: number }
+  | { type: "start"; players: Player[]; exact: boolean; first?: number; game?: string }
   | { type: "roll"; value: number }
   | { type: "tick"; dt: number; fast: boolean; coast?: boolean }
-  | { type: "rematch"; first?: number }
+  | { type: "rematch"; first?: number; game?: string }
   | { type: "setup" }
   | { type: "sync"; state: GameState }
 
@@ -338,6 +340,7 @@ export function reducer(state: GameState, action: Action): GameState {
         sixes: 0,
         cues: freshCues(state),
         banner: turnBanner(players[current]),
+        game: action.game,
       }
       return next
     }
@@ -399,6 +402,7 @@ export function reducer(state: GameState, action: Action): GameState {
         sixes: 0,
         cues: freshCues(state),
         banner: turnBanner(players[current]),
+        game: action.game,
       }
     }
     case "setup":

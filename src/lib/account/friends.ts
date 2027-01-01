@@ -9,6 +9,10 @@ export type Friend = {
   games: number
   wins: number
   state: "friend" | "asked_me" | "waiting"
+  /** Online games you were both in, and how many each of you won. */
+  together: number
+  myWins: number
+  theirWins: number
 }
 
 export type Friends = {
@@ -32,6 +36,9 @@ function readFriend(row: Record<string, unknown>): Friend {
     games: Number(row.games) || 0,
     wins: Number(row.wins) || 0,
     state: row.state === "friend" || row.state === "asked_me" ? row.state : "waiting",
+    together: Number(row.together) || 0,
+    myWins: Number(row.my_wins) || 0,
+    theirWins: Number(row.their_wins) || 0,
   }
 }
 

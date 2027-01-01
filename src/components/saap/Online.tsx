@@ -39,6 +39,12 @@ const WARN_SECONDS = 10
 const ASK_MS = 3000
 const REACT_GAP_MS = 400
 
+function gameNumber(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID()
+  const hex = [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("")
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-")
+}
+
 export function OnlineEntry({
   tools,
   invited,
@@ -141,6 +147,7 @@ export function OnlineMatch({
   onSound,
   favorite,
   onResult,
+  onPlay,
   onLeave,
 }: {
   code: string
@@ -152,9 +159,11 @@ export function OnlineMatch({
   onSound: () => void
   favorite?: Seat
   onResult?: (won: boolean) => void
+  /** Tells the account about this game: first that it began, then how it ended. */
+  onPlay?: (game: string, won?: boolean) => void
   onLeave: () => void
 }) {
-  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} theme={theme} onTheme={onTheme} sound={sound} onSound={onSound} favorite={favorite} onResult={onResult} onLeave={onLeave} />
+  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} theme={theme} onTheme={onTheme} sound={sound} onSound={onSound} favorite={favorite} onResult={onResult} onPlay={onPlay} onLeave={onLeave} />
 }
 
 function Match({
@@ -167,6 +176,7 @@ function Match({
   onSound,
   favorite,
   onResult,
+  onPlay,
   onLeave,
 }: {
   code: string
@@ -178,6 +188,8 @@ function Match({
   onSound: () => void
   favorite?: Seat
   onResult?: (won: boolean) => void
+  /** Tells the account about this game: first that it began, then how it ended. */
+  onPlay?: (game: string, won?: boolean) => void
   onLeave: () => void
 }) {
   const net = useP2PRoom({ room: code, name, host })
@@ -207,8 +219,15 @@ function Match({
 
   useFinishedGame(state, (finished) => {
     const won = resultFor(finished, (player) => player.id === net.selfId)
-    if (won !== null) onResult?.(won)
+    if (won === null) return
+    onResult?.(won)
+    if (finished.game) onPlay?.(finished.game, won)
   })
+  const playing = state.phase.type !== "setup" && state.players.some((player) => player.id === net.selfId && player.kind === "human") ? state.game : undefined
+  const reports = onPlay !== undefined
+  useEffect(() => {
+    if (playing) onPlay?.(playing)
+  }, [playing, reports])
 
   stateRef.current = state
   soundRef.current = sound
@@ -452,7 +471,7 @@ function Match({
     const players: Player[] = roster.map((player) => ({ ...player, kind: "human", pos: 0 }))
     const first = fairInt(players.length)
     starterRef.current = first
-    dispatch({ type: "start", players, exact: true, first })
+    dispatch({ type: "start", players, exact: true, first, game: gameNumber() })
   }
 
   const roll = () => {
@@ -578,7 +597,7 @@ function Match({
   const rematch = () => {
     const first = (starterRef.current + 1) % Math.max(1, state.players.length)
     starterRef.current = first
-    dispatch({ type: "rematch", first })
+    dispatch({ type: "rematch", first, game: gameNumber() })
   }
 
   return (

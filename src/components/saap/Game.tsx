@@ -293,6 +293,7 @@ export function SaapSeedhi() {
         onSound={toggleSound}
         favorite={profile?.seat}
         onResult={profile ? (won) => void account.recordGame(won) : undefined}
+        onPlay={profile ? (game, won) => void account.playGame(game, won) : undefined}
         onLeave={() => {
           clearRoom()
           setLink(null)

@@ -189,6 +189,9 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
     )
   }
 
+  // A game may have ended since the list was loaded.
+  useEffect(() => void friends.refresh(), [friends.refresh])
+
   const run = async (work: () => Promise<string | null>) => {
     setBusy(true)
     setNote(null)
@@ -342,6 +345,7 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
       {open ? (
         <Sheet title={open.name} onClose={() => setOpenHandle(null)}>
           <p className="-mt-3 text-muted">@{open.handle}</p>
+          <HeadToHead me={profile} friend={open} />
           <Stats player={open} />
           <SureButton className="text-btn justify-center text-danger" onYes={() => void remove(open.handle)}>
             Remove friend
@@ -349,6 +353,33 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
         </Sheet>
       ) : null}
     </div>
+  )
+}
+
+function HeadToHead({ me, friend }: { me: Profile; friend: Friend }) {
+  const { together, myWins, theirWins } = friend
+  const sides = [
+    { player: me, name: "You", wins: myWins, ahead: myWins > theirWins },
+    { player: friend, name: friend.name, wins: theirWins, ahead: theirWins > myWins },
+  ]
+  return (
+    <section className="h2h" aria-label={`You ${myWins}, ${friend.name} ${theirWins}`}>
+      <div className="h2h-row">
+        {sides.map(({ player, name, wins, ahead }) => (
+          <div key={name} className="h2h-side" data-ahead={ahead ? "true" : undefined}>
+            <Token player={player} />
+            <span className="h2h-wins display">{wins}</span>
+            <span className="h2h-name">{name}</span>
+          </div>
+        ))}
+        <span className="h2h-vs" aria-hidden="true">
+          vs
+        </span>
+      </div>
+      <p className="text-sm text-muted">
+        {together ? `${together} online ${together === 1 ? "game" : "games"} together` : "Play online while you’re both signed in to start the score."}
+      </p>
+    </section>
   )
 }
 

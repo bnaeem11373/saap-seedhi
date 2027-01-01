@@ -51,6 +51,8 @@ Saap Seedhi, Safarpolis and Imposter share one login, but each app signs out and
 
 Friends are added by username and are separate from Safarpolis friends. `saap_friends` can be reached only through the `saap_friend_list`, `saap_add_friend` and `saap_remove_friend` functions, and scores show only once both people are friends.
 
+A friend's page also shows the head to head score. The host gives every online game a random number, and each signed-in phone reports itself to `saap_plays` through `saap_play`: once at the start, so leaving early still counts, and once with its own result. Two friends played together when both have a row for the same finished game. Games on one phone are not included, since the game cannot tell who the others are.
+
 Supabase already sends players back to `https://bnaeem11373.github.io/saap-seedhi/` after Google. If the game moves to another web address, add that address in Supabase under Authentication > URL Configuration > Redirect URLs.
 
 ## Change and publish

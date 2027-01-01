@@ -184,3 +184,21 @@ describe("names", () => {
     assert.ok(started.players.every((player) => player.name.length <= 15))
   })
 })
+
+describe("game number", () => {
+  it("reaches every phone, survives the whole game and changes with a rematch", () => {
+    const players = playersFromPeers({ id: "a", name: "Ada" }, [{ id: "b", name: "Bo" }]).map((player) => ({ ...player, pos: 0 }))
+    const host = reducer(initialState(), { type: "start", players, exact: true, game: "one" })
+    const sent = parseWire(JSON.parse(JSON.stringify({ t: "state", seq: 1, state: host })))
+    assert.ok(sent)
+    const guest = applyNet(initialState(), 0, sent)
+    assert.equal(guest?.state.game, "one")
+    let state = host
+    while (state.phase.type !== "won") {
+      state = reducer(state, { type: "roll", value: 1 + Math.floor(Math.random() * 5) })
+      state = reducer(state, { type: "tick", dt: 2, fast: true })
+    }
+    assert.equal(state.game, "one")
+    assert.equal(reducer(state, { type: "rematch", game: "two" }).game, "two")
+  })
+})

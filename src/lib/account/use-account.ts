@@ -24,6 +24,8 @@ export type Account = {
   save: (edit: ProfileEdit) => Promise<boolean>
   remove: () => Promise<boolean>
   recordGame: (won: boolean) => Promise<void>
+  /** For head to head: a game began, or how it ended for this player. */
+  playGame: (game: string, won?: boolean) => Promise<void>
 }
 
 const OFFLINE = "Couldn't reach your account. Check your connection and try again."
@@ -247,6 +249,20 @@ export function useAccount(): Account {
     }
   }, [])
 
+  /** For head to head between friends. Nobody is waiting for it, so it just tries a few times. */
+  const playGame = useCallback(async (game: string, won?: boolean) => {
+    for (const wait of [0, 2000, 8000]) {
+      if (wait) await new Promise((done) => setTimeout(done, wait))
+      try {
+        const sb = await getClient()
+        const { error: failed } = await sb.rpc("saap_play", won === undefined ? { game_id: game } : { game_id: game, did_win: won })
+        if (!failed) return
+      } catch {
+        /* offline for a moment */
+      }
+    }
+  }, [])
+
   const retry = useCallback(async () => {
     await load()
   }, [load])
@@ -266,7 +282,8 @@ export function useAccount(): Account {
       save,
       remove,
       recordGame,
+      playGame,
     }),
-    [status, profile, user, returned, error, signIn, signOut, retry, create, save, remove, recordGame],
+    [status, profile, user, returned, error, signIn, signOut, retry, create, save, remove, recordGame, playGame],
   )
 }
