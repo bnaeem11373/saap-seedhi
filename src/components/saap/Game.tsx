@@ -230,10 +230,9 @@ export function SaapSeedhi() {
     const fresh = state.cues.filter((cue) => cue.id > playedRef.current)
     if (fresh.length === 0) return
     playedRef.current = state.cues[state.cues.length - 1]?.id ?? playedRef.current
-    if (!sound) return
     for (const cue of fresh) {
       if (cue.kind === "note") continue
-      playCue(cue.kind)
+      if (sound) playCue(cue.kind)
       if (cue.kind === "snake" || cue.kind === "win") buzz(cue.kind)
     }
   }, [state.cues, sound])
@@ -252,7 +251,7 @@ export function SaapSeedhi() {
   // On a shared phone everyone is watching already. Buzz only for someone playing alone against bots.
   const myTurn = canRoll && state.players.filter((player) => player.kind === "human").length === 1 ? turnKey(state) : null
   useEffect(() => {
-    if (myTurn && sound) buzz("turn")
+    if (myTurn) buzz("turn")
   }, [myTurn])
 
   useEffect(() => {

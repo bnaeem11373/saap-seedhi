@@ -29,6 +29,8 @@ Two to six players on one screen, or online with a room code. Mark a seat **Bot*
 
 Wins, sound, and the exact-finish setting stay in the browser (`localStorage` key `saap-seedhi-v1`).
 
+Phones vibrate for the die and for each step on your own turn (`src/game/buzz.ts`). Web pages need no permission for this, and the Vibration switch under Look and rules is remembered on that phone. Safari on iPhones has no vibration for web pages, so there only the tap on the die can be felt (iOS 17.4 and later).
+
 ## Playing online
 
 - **Invite friends** shares a link such as `…/saap-seedhi/?room=AB12`. It opens straight into the room, and asks for a name first if the phone has none. Six can play; anyone after that can only watch, and places go to whoever came first.

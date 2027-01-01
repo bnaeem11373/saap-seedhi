@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { ChevronRight, X } from "lucide-react"
+import { buzzKind, buzzOn, setBuzz } from "@/game/buzz"
 import { LOOKS, splitTheme, type Look, type Mode, type ThemeId } from "@/game/themes"
 import { useLook } from "./look"
 
@@ -40,6 +41,21 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 type PickerProps = { value: ThemeId; onChange: (id: ThemeId) => void }
 
+function BuzzSwitch() {
+  const [on, setOn] = useState(buzzOn)
+  return (
+    <Switch
+      label="Vibration"
+      note={buzzKind === "switch" ? "A tap when you roll" : "Feel the die and your piece on your turn"}
+      on={on}
+      onChange={(next) => {
+        setBuzz(next)
+        setOn(next)
+      }}
+    />
+  )
+}
+
 export function LookSheet({ value, onChange, onClose, children }: PickerProps & { onClose: () => void; children?: ReactNode }) {
   const { look, mode } = useLook(value)
   const auto = splitTheme(value).mode === "auto"
@@ -78,6 +94,7 @@ export function LookSheet({ value, onChange, onClose, children }: PickerProps & 
           on={auto}
           onChange={(on) => onChange(`${look}-${on ? "auto" : mode}`)}
         />
+        {buzzKind ? <BuzzSwitch /> : null}
         {children}
       </div>
     </Sheet>

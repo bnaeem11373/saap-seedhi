@@ -6,6 +6,7 @@ import { Dice } from "./Dice"
 import { FitText } from "./fit"
 import { moverPoint } from "./motion"
 import { ReactionLayer, type Shown } from "./Reactions"
+import { TapSwitch, isMine, useStepTouch } from "./touch"
 import { WinPop } from "./WinPop"
 
 type Props = {
@@ -35,9 +36,18 @@ export function Table({ state, shake, die, action, selfId, left, right, quiet, r
   const player = state.players[active]
   const mine = selfId !== undefined && player?.id === selfId
   const title = won ? `${player?.name ?? "Winner"} wins` : mine ? "Your turn" : `${player?.name ?? "Player"}’s turn`
-  const dice = <Dice value={die.value} rollKey={die.rollKey} waiting={Boolean(die.waiting)} live={state.phase.type === "rolling"} />
+  const dice = (
+    <Dice
+      value={die.value}
+      rollKey={die.rollKey}
+      waiting={Boolean(die.waiting)}
+      live={state.phase.type === "rolling"}
+      mine={isMine(state.players[state.current], selfId)}
+    />
+  )
   const label = (item: Player) => (item.id !== undefined && item.id === selfId ? "You" : item.name)
   const tapDie = !(won && action.onClick)
+  useStepTouch(state, selfId)
 
   return (
     <main
@@ -91,16 +101,19 @@ export function Table({ state, shake, die, action, selfId, left, right, quiet, r
           </div>
           <div className="dock-act">
             {tapDie ? (
-              <button
-                type="button"
-                className="die-btn"
-                disabled={!action.onClick}
-                aria-label={action.roll ? "Roll the die" : action.label}
-                onClick={action.onClick}
-              >
-                {dice}
-                <span className="tabular-nums">{action.label}</span>
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  className="die-btn"
+                  disabled={!action.onClick}
+                  aria-label={action.roll ? "Roll the die" : action.label}
+                  onClick={action.onClick}
+                >
+                  {dice}
+                  <span className="tabular-nums">{action.label}</span>
+                </button>
+                <TapSwitch onTap={action.onClick} />
+              </div>
             ) : (
               <button type="button" className="btn" onClick={action.onClick}>
                 {action.label}

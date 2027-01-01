@@ -1297,6 +1297,23 @@ button.score-dot::after {
   font-weight: 600;
 }
 
+.tap-switch {
+  position: absolute;
+  inset: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Drawn, but not seen or touched itself: the label around it takes the tap. */
+.tap-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .die-btn:disabled {
   color: var(--color-muted);
 }

@@ -207,8 +207,7 @@ function Match({
   const hear = (cue: { id: number; kind: string }) => {
     if (heardRef.current.has(cue.id)) return
     heardRef.current.add(cue.id)
-    if (!soundRef.current || cue.kind === "note") return
-    if (cue.kind === "dice" || cue.kind === "snake" || cue.kind === "ladder" || cue.kind === "win" || cue.kind === "bust") {
+    if (soundRef.current && (cue.kind === "dice" || cue.kind === "snake" || cue.kind === "ladder" || cue.kind === "win" || cue.kind === "bust")) {
       playCue(cue.kind)
     }
     if (cue.kind === "snake" || cue.kind === "win") buzz(cue.kind)
@@ -427,7 +426,7 @@ function Match({
   }, [host, turn])
 
   useEffect(() => {
-    if (mine && soundRef.current) buzz("turn")
+    if (mine) buzz("turn")
   }, [mine, turn])
 
   useEffect(() => {
