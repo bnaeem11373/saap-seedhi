@@ -39,7 +39,7 @@ Phones vibrate for the die and for each step on your own turn (`src/game/buzz.ts
 - Names have up to 15 letters (`src/game/names.ts`) and are never cut off: they shrink a little or take a second line.
 - In an online game, tapping a player's dot mutes them on your phone.
 - Reactions appear over the board on every phone, and next to the name of whoever sent them. Names never appear on the board itself.
-- Phones buzz on your turn, on a snake and on a win, unless the sound is off. iPhones don't let web pages vibrate.
+- Android phones buzz on your turn, on a snake and on a win, unless Vibration is off.
 
 ## Accounts
 
