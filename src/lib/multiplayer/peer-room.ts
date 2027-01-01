@@ -1,11 +1,22 @@
 import type { DataConnection, MediaConnection, Peer } from "peerjs"
 import type { PeerInfo } from "./p2p"
+import { askForRelay } from "./relay"
 import type { RoomWire } from "./room-wire"
 
 type PeerCtor = typeof import("peerjs").Peer
 
 const BROKERS = ["1.peerjs.com", "0.peerjs.com"]
 const GRACE_MS = 120_000
+const DIRECT: RTCIceServer[] = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+]
+/** How long joining waits for the relay. A pass that comes later still covers the next call. */
+const RELAY_WAIT_MS = 1500
+/** Passes last six hours, so a long game gets a new one in time. */
+const RELAY_FRESH_MS = 5 * 60 * 60_000
+const RELAY_RETRY_MS = 5 * 60_000
 
 type Envelope =
   | { t: "hello"; id: string; name: string; seat?: string; n?: string }
@@ -25,20 +36,14 @@ export interface PeerMeshOptions {
   onTrouble?: (message: string | null) => void
 }
 
-function peerOptions(host: string) {
+function peerOptions(host: string, config: RTCConfiguration) {
   return {
     host,
     port: 443,
     path: "/",
     secure: true,
     debug: 0 as const,
-    config: {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:stun.cloudflare.com:3478" },
-      ],
-    },
+    config,
   }
 }
 
@@ -67,6 +72,9 @@ export class PeerMesh {
   private readonly wireSeen = new Set<string>()
   private readonly silenced = new Set<string>()
   private seat = ""
+  /** PeerJS reads this object again for every new connection, so a new pass only has to be put in here. */
+  private readonly config: RTCConfiguration = { iceServers: DIRECT }
+  private relayDue = 0
 
   setSeat(seat: string) {
     if (this.seat === seat) return
@@ -78,7 +86,9 @@ export class PeerMesh {
   constructor(private readonly opts: PeerMeshOptions) {}
 
   async join() {
+    const relay = this.refreshRelay()
     const mod = await import("peerjs")
+    await Promise.race([relay, new Promise((done) => setTimeout(done, RELAY_WAIT_MS))])
     if (this.closed) return
     this.PeerCtor = mod.Peer
     this.open()
@@ -96,7 +106,9 @@ export class PeerMesh {
       if (!this.closed) this.publishHello()
     })
     this.helloTimer = setInterval(() => {
-      if (!this.closed) this.publishHello()
+      if (this.closed) return
+      this.publishHello()
+      void this.refreshRelay()
     }, 2500)
     document.addEventListener("visibilitychange", this.onVisible)
     window.addEventListener("pageshow", this.onVisible)
@@ -201,12 +213,28 @@ export class PeerMesh {
     this.publishHello()
   }
 
+  private async refreshRelay() {
+    if (Date.now() < this.relayDue) return
+    this.relayDue = Date.now() + RELAY_RETRY_MS
+    const servers = await askForRelay()
+    if (!servers || this.closed) return
+    this.relayDue = Date.now() + RELAY_FRESH_MS
+    this.config.iceServers = servers.length > 0 ? [DIRECT[0]!, ...servers] : DIRECT
+    for (const { peerConnection } of [...this.calls.values(), ...[...this.links.values()].map((link) => link.conn)]) {
+      try {
+        peerConnection?.setConfiguration(this.config)
+      } catch {
+        /* already closed */
+      }
+    }
+  }
+
   private open() {
     const Ctor = this.PeerCtor
     if (!Ctor || this.closed) return
     this.peer?.destroy()
     const id = this.opts.host ? hostPeerId(this.opts.code) : this.opts.selfId
-    const peer = new Ctor(id, peerOptions(BROKERS[this.broker] ?? BROKERS[0]!))
+    const peer = new Ctor(id, peerOptions(BROKERS[this.broker] ?? BROKERS[0]!, this.config))
     this.peer = peer
     peer.on("open", () => {
       if (this.closed || this.peer !== peer) return

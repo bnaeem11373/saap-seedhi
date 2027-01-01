@@ -21,7 +21,8 @@ Two to six players on one screen, or online with a room code. Mark a seat **Bot*
 | `src/game/audio.ts` | Dice, climb, slide, and win sounds |
 | `src/components/saap/` | Board, die, and the match screen |
 | `src/lib/account/` | Google sign-in, the saved profile and friends |
-| `supabase/migrations/` | The account and friends tables and their privacy rules |
+| `supabase/migrations/` | The account and friends tables, their privacy rules, and the daily limit on relay passes |
+| `supabase/functions/call-relay/` | Gives online players a pass for the call relay |
 
 Wins, sound, and the exact-finish setting stay in the browser (`localStorage` key `saap-seedhi-v1`).
 
@@ -46,3 +47,9 @@ npm run publish:pages   # check, test, build, and update the published files
 ```
 
 GitHub Pages serves the files in this folder, so commit `index.html`, `404.html` and `assets/` after publishing. `index.vite.html` is the page to edit. `src/routes/` and `signaling.server.ts` are left over from the original hosting and are not part of this build.
+
+## Voice calls on mobile data
+
+Phones in an online room talk straight to each other when they can. Some networks, mobile data above all, block that, so calls can go through Cloudflare's relay instead. When a player joins a room, the game asks the `call-relay` function for a pass that lasts six hours. Without a pass, calls still work on networks that allow direct ones.
+
+The relay needs a Cloudflare TURN key, saved in Supabase under Edge Functions > Secrets as `CLOUDFLARE_TURN_KEY_ID` and `CLOUDFLARE_TURN_TOKEN`. Never put either one in this repository. The function gives out at most 100 passes a day to one internet address and 1,000 a day in total. That slows misuse but does not cap the Cloudflare bill. To turn the relay off, delete the key in Cloudflare.
