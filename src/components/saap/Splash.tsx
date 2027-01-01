@@ -1,11 +1,18 @@
+import { useLayoutEffect, useRef } from "react"
 import type { Look, Mode } from "@/game/themes"
+import { playSplash } from "./splash-motion"
 
 const TAU = Math.PI * 2
 
-export function Splash({ look, mode }: { look: Look; mode: Mode }) {
+export function Splash({ look, mode, onSkip }: { look: Look; mode: Mode; onSkip: () => void }) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const art = stageRef.current?.querySelector("svg")
+    if (art) return playSplash(art, look)
+  }, [look])
   return (
-    <main className={`splash splash-${look}`} aria-busy="true" aria-live="polite">
-      <div className="splash-stage">
+    <main className={`splash splash-${look}`} aria-busy="true" aria-live="polite" onClick={onSkip}>
+      <div ref={stageRef} className="splash-stage">
         {look === "flip" ? <FlipArt /> : look === "garden" ? <GardenArt mode={mode} /> : <PrintArt />}
         <div className="splash-words">
           <h1>Saap Seedhi</h1>
@@ -63,22 +70,25 @@ function FlipBoard() {
           <stop offset="1" stopColor="var(--flap)" />
         </linearGradient>
       </defs>
-      <g transform="translate(-58 66) rotate(-9 200 200) scale(.8)">
+      <g data-part="board" transform="translate(-58 66) rotate(-9 200 200) scale(.8)">
         <rect x="16" y="24" width="600" height="600" rx="26" fill="var(--art-shade)" />
         <g clipPath="url(#flip-board)">
           <rect width="600" height="600" fill="var(--b1)" />
           <Yard x={0} y={0} color="var(--ludo-r)" />
           <Yard x={360} y={0} color="var(--ludo-g)" />
           <Yard x={0} y={360} color="var(--ludo-b)" />
+          <Yard x={360} y={360} color="var(--ludo-y)" />
           <path d="M40 240h40v40H40zM40 280h200v40H40z" fill="var(--ludo-r)" />
           <path d="M280 40h40v200h-40zM320 40h40v40h-40z" fill="var(--ludo-g)" />
+          <path d="M520 320h40v40h-40zM360 280h200v40H360z" fill="var(--ludo-y)" />
+          <path d="M280 360h40v200h-40zM240 520h40v40h-40z" fill="var(--ludo-b)" />
           <path d={LUDO_CELLS} fill="none" stroke="var(--art-shade)" strokeWidth="2" />
           <path d="M240 240 300 300 240 360z" fill="var(--ludo-r)" />
           <path d="M240 240h120l-60 60z" fill="var(--ludo-g)" />
           <path d="M360 240v120l-60-60z" fill="var(--ludo-y)" />
           <path d="M240 360h120l-60-60z" fill="var(--ludo-b)" />
           <clipPath id="flip-under">
-            <path d="M600 130 130 600H600z" />
+            <path data-part="fold" d="M600 130 130 600 600 600z" />
           </clipPath>
           <g clipPath="url(#flip-under)">
             <rect width="600" height="600" fill="var(--b1)" />
@@ -92,14 +102,14 @@ function FlipBoard() {
             </g>
           </g>
         </g>
-        <path d="M392 560 566 300M424 582 598 322" stroke="var(--rail)" strokeWidth="13" strokeLinecap="round" />
-        <path d="M420 518l32 22M452 470l32 22M484 422l32 22M516 375l32 22" stroke="var(--rung)" strokeWidth="10" />
-        <path d="M612 142C532 202 432 262 330 330C262 432 202 532 142 612z" fill="#000" opacity=".16" />
-        <path d="M600 130C490 170 390 220 300 300C220 390 170 490 130 600z" fill="url(#flip-page)" />
-        <g className="flip-snake">
-          <path d={FLIP_SNAKE} fill="none" stroke="var(--snake-a)" strokeWidth="40" strokeLinecap="round" />
-          <path d={FLIP_SNAKE} fill="none" stroke="var(--snake-a-lt)" strokeWidth="11" strokeLinecap="round" strokeDasharray="1 34" />
-          <g transform="translate(282 650) rotate(136)">
+        <path data-part="rails" d="M392 560 566 300M424 582 598 322" stroke="var(--rail)" strokeWidth="13" strokeLinecap="round" />
+        <path data-part="rungs" d="M420 518l32 22M452 470l32 22M484 422l32 22M516 375l32 22" stroke="var(--rung)" strokeWidth="10" />
+        <path data-part="fold" d="M612 142C532 202 432 262 330 330C262 432 202 532 142 612z" fill="#000" opacity=".16" />
+        <path data-part="fold" d="M600 130C490 170 390 220 300 300C220 390 170 490 130 600z" fill="url(#flip-page)" />
+        <g>
+          <path data-part="snake-body" d={FLIP_SNAKE} fill="none" stroke="var(--snake-a)" strokeWidth="40" strokeLinecap="round" />
+          <path data-part="snake-dots" d={FLIP_SNAKE} fill="none" stroke="var(--snake-a-lt)" strokeWidth="11" strokeLinecap="round" strokeDasharray="1 34" />
+          <g data-part="snake-head" transform="translate(282 650) rotate(136)">
             <path className="tongue" d="M34 0h26l12-9M60 0l12 9" stroke="var(--tongue)" strokeWidth="5" fill="none" strokeLinecap="round" />
             <ellipse cx="8" cy="0" rx="42" ry="30" fill="var(--snake-a)" />
             <circle cx="18" cy="-13" r="7" fill="var(--snake-eye)" />
@@ -140,6 +150,7 @@ function Orb({ x, y, r, mode }: { x: number; y: number; r: number; mode: Mode })
 function Blades({ at, y, height }: { at: [number, number][]; y: number; height: number }) {
   return (
     <path
+      className="blades"
       fill="var(--ground)"
       d={at
         .map(
@@ -151,6 +162,8 @@ function Blades({ at, y, height }: { at: [number, number][]; y: number; height: 
   )
 }
 
+const STARS = [[196, 96, 3], [330, 60, 2.5], [262, 190, 2.5], [30, 300, 2.5], [170, 250, 2], [356, 250, 3], [232, 40, 2]]
+
 function GardenArt({ mode }: { mode: Mode }) {
   return (
     <svg className="splash-art" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -161,22 +174,33 @@ function GardenArt({ mode }: { mode: Mode }) {
         </linearGradient>
       </defs>
       <rect width="390" height="844" fill="url(#garden-sky)" />
-      <Orb x={92} y={mode === "light" ? 170 : 150} r={52} mode={mode} />
-      <path d="M0 470C70 400 130 430 200 400S330 350 390 390V844H0z" fill="var(--hill-1)" />
-      <path d="M0 560C90 500 170 540 250 505S350 480 390 490V844H0z" fill="var(--hill-2)" />
-      <path d="M228 660 334 0M288 668 394 8" stroke="var(--rail)" strokeWidth="11" strokeLinecap="round" />
-      <path d={GARDEN_RUNGS} stroke="var(--rung)" strokeWidth="9" strokeLinecap="round" />
-      <path d={GARDEN_SNAKE} fill="none" stroke="var(--snake-shade)" strokeWidth="62" strokeLinecap="round" />
-      <path d={GARDEN_SNAKE} fill="none" stroke="var(--snake-a)" strokeWidth="50" strokeLinecap="round" transform="translate(-4 -4)" />
-      <path d={GARDEN_SNAKE} fill="none" stroke="var(--snake-a-lt)" strokeWidth="13" strokeLinecap="round" strokeDasharray="1 40" strokeDashoffset="-16" />
-      <g transform="translate(184 306) rotate(152)">
+      {mode === "dark" ? (
+        <g className="stars" fill="var(--orb)">
+          {STARS.map(([x, y, r]) => (
+            <circle key={x} cx={x} cy={y} r={r} />
+          ))}
+        </g>
+      ) : null}
+      <g data-part="orb">
+        <Orb x={92} y={mode === "light" ? 170 : 150} r={52} mode={mode} />
+      </g>
+      <path data-part="hill-1" d="M0 470C70 400 130 430 200 400S330 350 390 390V844H0z" fill="var(--hill-1)" />
+      <path data-part="hill-2" d="M0 560C90 500 170 540 250 505S350 480 390 490V844H0z" fill="var(--hill-2)" />
+      <path data-part="rails" d="M228 660 334 0M288 668 394 8" stroke="var(--rail)" strokeWidth="11" strokeLinecap="round" />
+      <path data-part="rungs" d={GARDEN_RUNGS} stroke="var(--rung)" strokeWidth="9" strokeLinecap="round" />
+      <path data-part="snake-body" d={GARDEN_SNAKE} fill="none" stroke="var(--snake-shade)" strokeWidth="62" strokeLinecap="round" />
+      <path data-part="snake-body" d={GARDEN_SNAKE} fill="none" stroke="var(--snake-a)" strokeWidth="50" strokeLinecap="round" transform="translate(-4 -4)" />
+      <path data-part="snake-dots" d={GARDEN_SNAKE} fill="none" stroke="var(--snake-a-lt)" strokeWidth="13" strokeLinecap="round" strokeDasharray="1 40" strokeDashoffset="-16" />
+      <g data-part="snake-head" transform="translate(184 306) rotate(152)">
         <path className="tongue" d="M50 0h26l13-10M76 0l13 10" stroke="var(--tongue)" strokeWidth="5" fill="none" strokeLinecap="round" />
         <ellipse cx="14" cy="0" rx="50" ry="36" fill="var(--snake-a)" />
         <path d="M12 18q11 9 22 0M12 -22q11 9 22 0" stroke="var(--snake-eye)" strokeWidth="5" fill="none" strokeLinecap="round" />
       </g>
-      <path d="M0 690C110 640 240 700 390 650V844H0z" fill="var(--ground)" />
-      <Blades at={[[14, -10], [44, 12], [70, -6], [330, 10], [356, -12], [380, 8]]} y={700} height={120} />
-      <Blades at={[[104, 16], [290, -14]]} y={690} height={70} />
+      <g data-part="ground">
+        <path d="M0 690C110 640 240 700 390 650V844H0z" fill="var(--ground)" />
+        <Blades at={[[14, -10], [44, 12], [70, -6], [330, 10], [356, -12], [380, 8]]} y={700} height={120} />
+        <Blades at={[[104, 16], [290, -14]]} y={690} height={70} />
+      </g>
     </svg>
   )
 }
@@ -252,13 +276,13 @@ function Medallion() {
       <circle cx="195" cy="330" r="176" fill="var(--cloth)" />
       <circle cx="195" cy="330" r="168" fill="var(--color-bg)" />
       <circle cx="195" cy="330" r="160" fill="none" stroke="var(--cloth-red)" strokeWidth="2.5" strokeDasharray="2 8" strokeLinecap="round" />
-      <path d="M172 236V424M218 236V424" stroke="var(--rail)" strokeWidth="10" strokeLinecap="round" />
-      <path d="M172 260h46M172 290h46M172 320h46M172 350h46M172 380h46M172 410h46" stroke="var(--rung)" strokeWidth="8" />
-      <g className="ring-snake">
-        <path d={RING} fill="none" stroke="var(--snake-a)" strokeWidth="36" strokeLinecap="round" />
-        <path d={RING} fill="none" stroke="var(--snake-a-lt)" strokeWidth="12" strokeLinecap="round" strokeDasharray="1 25" />
-        <g transform="translate(177 199) rotate(-6)">
-          <path d="M28 0h22l9-7M50 0l9 7" stroke="var(--color-fg)" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path data-part="rails" d="M172 424V236M218 424V236" stroke="var(--rail)" strokeWidth="10" strokeLinecap="round" />
+      <path data-part="rungs" d="M172 410h46M172 380h46M172 350h46M172 320h46M172 290h46M172 260h46" stroke="var(--rung)" strokeWidth="8" />
+      <g>
+        <path data-part="snake-body" d={RING} fill="none" stroke="var(--snake-a)" strokeWidth="36" strokeLinecap="round" />
+        <path data-part="snake-dots" d={RING} fill="none" stroke="var(--snake-a-lt)" strokeWidth="12" strokeLinecap="round" strokeDasharray="1 25" />
+        <g data-part="snake-head" transform="translate(177 199) rotate(-6)">
+          <path className="tongue" d="M28 0h22l9-7M50 0l9 7" stroke="var(--color-fg)" strokeWidth="4" fill="none" strokeLinecap="round" />
           <ellipse cx="4" cy="0" rx="34" ry="25" fill="var(--snake-a)" />
           <circle cx="12" cy="-10" r="5" fill="var(--snake-eye)" />
           <circle cx="12" cy="10" r="5" fill="var(--snake-eye)" />
@@ -275,7 +299,15 @@ function PrintArt() {
       <rect width="390" height="560" fill="url(#cloth-splash)" />
       <rect y="548" width="390" height="12" fill="var(--cloth-red)" />
       <path d="M0 576h390" stroke="var(--cloth-line)" strokeWidth="3" strokeDasharray="3 9" />
-      <Medallion />
+      {/* Blank squares over the cloth, taken away one by one as it is stamped. */}
+      <g data-part="blanks" fill="var(--color-bg)">
+        {Array.from({ length: 40 }, (_, i) => (
+          <rect key={i} x={(i % 5) * 78} y={Math.floor(i / 5) * 78} width="78.5" height="78.5" display="none" />
+        ))}
+      </g>
+      <g data-part="medallion">
+        <Medallion />
+      </g>
     </svg>
   )
 }

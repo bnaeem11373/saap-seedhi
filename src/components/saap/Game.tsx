@@ -14,6 +14,7 @@ import { rememberedName, rememberName } from "./name"
 import { NavBar, People, type Page } from "./People"
 import { Setup } from "./Setup"
 import { Splash } from "./Splash"
+import { splashMs } from "./splash-motion"
 import { Table } from "./Table"
 import { OnlineEntry, OnlineMatch } from "./Online.tsx"
 
@@ -134,7 +135,7 @@ export function SaapSeedhi() {
   }, [])
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setBooting(false), 1600)
+    const timer = window.setTimeout(() => setBooting(false), splashMs())
     return () => window.clearTimeout(timer)
   }, [])
 
@@ -252,7 +253,7 @@ export function SaapSeedhi() {
 
   const dieValue = state.phase.type === "rolling" ? state.phase.value : lastDie(state.cues)
 
-  if (booting) return <Splash look={look} mode={mode} />
+  if (booting) return <Splash look={look} mode={mode} onSkip={() => setBooting(false)} />
 
   if (link) {
     return (

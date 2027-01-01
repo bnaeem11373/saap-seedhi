@@ -967,13 +967,22 @@
   line-height: 2.1;
 }
 
-.flip-snake {
-  animation: slither 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+.blades {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: sway 1.3s ease-in-out infinite alternate;
 }
 
-.ring-snake {
-  transform-origin: 195px 330px;
-  animation: ring-in 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+.blades:nth-of-type(odd) {
+  animation-delay: -0.7s;
+}
+
+.stars circle {
+  animation: twinkle 0.9s ease-in-out infinite alternate;
+}
+
+.stars circle:nth-child(even) {
+  animation-delay: -0.9s;
 }
 
 .tongue {
@@ -987,15 +996,18 @@
   }
 }
 
-@keyframes slither {
+@keyframes sway {
   from {
-    transform: translate(46px, -62px);
+    transform: skewX(-4deg);
+  }
+  to {
+    transform: skewX(4deg);
   }
 }
 
-@keyframes ring-in {
+@keyframes twinkle {
   from {
-    transform: rotate(-70deg);
+    opacity: 0.25;
   }
 }
 
