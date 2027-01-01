@@ -15,7 +15,7 @@ import {
 } from "@/game/online"
 import type { Seat } from "@/game/rules"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
-import type { Look, ThemeId } from "@/game/themes"
+import type { ThemeId } from "@/game/themes"
 import { resultFor } from "@/lib/account/profile"
 import { useFinishedGame } from "./finished"
 import { LeaveButton } from "./Leave"
@@ -116,7 +116,6 @@ export function OnlineMatch({
   code,
   name,
   host,
-  look,
   theme,
   onTheme,
   favorite,
@@ -126,21 +125,19 @@ export function OnlineMatch({
   code: string
   name: string
   host: boolean
-  look: Look
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
   favorite?: Seat
   onResult?: (won: boolean) => void
   onLeave: () => void
 }) {
-  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} look={look} theme={theme} onTheme={onTheme} favorite={favorite} onResult={onResult} onLeave={onLeave} />
+  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} theme={theme} onTheme={onTheme} favorite={favorite} onResult={onResult} onLeave={onLeave} />
 }
 
 function Match({
   code,
   name,
   host,
-  look,
   theme,
   onTheme,
   favorite,
@@ -150,7 +147,6 @@ function Match({
   code: string
   name: string
   host: boolean
-  look: Look
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
   favorite?: Seat
@@ -493,7 +489,6 @@ function Match({
 
   return (
     <Table
-      look={look}
       state={state}
       shake={shake}
       selfId={net.selfId}

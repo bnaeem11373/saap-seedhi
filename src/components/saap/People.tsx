@@ -1,66 +1,79 @@
 import { useEffect, useState, type FormEvent } from "react"
-import { ChevronLeft, ChevronRight, Share2, Users, X } from "lucide-react"
+import { House, Share2, UserRound, Users, X } from "lucide-react"
 import type { Seat } from "@/game/rules"
 import type { Friend, Friends } from "@/lib/account/friends"
 import { cleanHandle, cleanName, isHandle, type Profile } from "@/lib/account/profile"
 import type { Account } from "@/lib/account/use-account"
 import { returnAddress } from "@/lib/account/client"
-import { NameFields } from "./Account"
+import { NameFields, NoAccount, type AccountSettings } from "./Account"
 import { SureButton } from "./Leave"
 import { Sheet } from "./LookPicker"
 import { Token } from "./Setup"
 
-export type PeopleTab = "profile" | "friends"
+export type Page = "home" | "friends" | "profile"
+
+const PAGES = [
+  { id: "home", label: "Home", Icon: House },
+  { id: "friends", label: "Friends", Icon: Users },
+  { id: "profile", label: "My profile", Icon: UserRound },
+] as const
+
+/** The bar at the bottom of the start screen, Friends and My profile. */
+export function NavBar({ page, friends, onPage }: { page: Page; friends: Friends; onPage: (page: Page) => void }) {
+  const requests = friends.list?.filter((friend) => friend.state === "asked_me").length ?? 0
+  return (
+    <nav className="nav" aria-label="Pages">
+      {PAGES.map(({ id, label, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          aria-label={id === "friends" && requests ? `Friends, ${requests === 1 ? "1 request" : `${requests} requests`}` : label}
+          aria-current={id === page ? "page" : undefined}
+          onClick={() => onPage(id)}
+        >
+          <span className="nav-icon">
+            <Icon size={22} />
+            {id === "friends" && requests ? <span className="count">{requests}</span> : null}
+          </span>
+          {label}
+        </button>
+      ))}
+    </nav>
+  )
+}
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again."
 }
 
-/** The full page a signed-in player gets: their profile, and their friends. */
+/** The Friends and My profile pages. */
 export function People({
   account,
-  profile,
   friends,
-  tab,
-  onTab,
-  onBack,
+  settings,
+  page,
+  onPage,
 }: {
   account: Account
-  profile: Profile
   friends: Friends
-  tab: PeopleTab
-  onTab: (tab: PeopleTab) => void
-  onBack: () => void
+  settings: AccountSettings
+  page: "friends" | "profile"
+  onPage: (page: Page) => void
 }) {
-  const requests = friends.list?.filter((friend) => friend.state === "asked_me").length ?? 0
+  const { profile } = account
   const { refresh } = friends
+  const signedIn = profile !== null
   useEffect(() => {
-    if (tab === "friends") void refresh()
-  }, [tab, refresh])
+    if (page === "friends" && signedIn) void refresh()
+  }, [page, signedIn, refresh])
   return (
     <div className="screen screen-plain">
-      <div className="screen-head">
-        <button type="button" className="icon-btn" aria-label="Back" onClick={onBack}>
-          <ChevronLeft size={20} />
-        </button>
-        <div className="tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === "profile"} onClick={() => onTab("profile")}>
-            My profile
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "friends"} onClick={() => onTab("friends")}>
-            Friends
-            {requests ? (
-              <span className="count" aria-label={`${requests} new`}>
-                {requests}
-              </span>
-            ) : null}
-          </button>
-        </div>
-      </div>
-      {tab === "profile" ? (
+      {profile === null ? (
+        <NoAccount account={account} settings={settings} friends={page === "friends"} />
+      ) : page === "profile" ? (
         <MyProfile account={account} profile={profile} />
       ) : (
-        <FriendsTab friends={friends} profile={profile} onPickUsername={() => onTab("profile")} />
+        <FriendsTab friends={friends} profile={profile} onPickUsername={() => onPage("profile")} />
       )}
     </div>
   )
@@ -166,7 +179,7 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
   if (profile.handle === null) {
     return (
       <div className="screen-body">
-        <h1 className="text-[2.1rem]">Add your friends</h1>
+        <h1 className="text-[2.35rem]">Add your friends</h1>
         <p className="text-muted">You need a username first, so friends can find you too.</p>
         <button type="button" className="btn" onClick={onPickUsername}>
           Pick a username
@@ -215,8 +228,9 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
 
   return (
     <div className="screen-body">
+      <h1 className="text-[2.35rem]">Friends</h1>
       <form className="flex flex-col gap-1.5" onSubmit={submit}>
-        <label htmlFor="friend-handle" className="display text-[1.6rem]">
+        <label htmlFor="friend-handle" className="font-semibold">
           Add a friend
         </label>
         <div className="flex gap-2.5">
@@ -361,19 +375,6 @@ function ShareMine({ handle }: { handle: string }) {
     <button type="button" className="text-btn self-center" onClick={() => void share()}>
       <Share2 size={18} />
       {copied ? "Copied" : `Share my username, @${handle}`}
-    </button>
-  )
-}
-
-/** The line on the start screen that opens friends. */
-export function FriendsRow({ friends, onOpen }: { friends: Friends; onOpen: () => void }) {
-  const requests = friends.list?.filter((friend) => friend.state === "asked_me").length ?? 0
-  return (
-    <button type="button" className="row-item" onClick={onOpen}>
-      <Users size={20} className="friends-icon" />
-      <span className="flex-1 font-semibold">Friends</span>
-      {requests ? <span className="count">{requests === 1 ? "1 request" : `${requests} requests`}</span> : null}
-      <ChevronRight size={18} className="text-muted" />
     </button>
   )
 }

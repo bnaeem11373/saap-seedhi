@@ -51,9 +51,9 @@ const BACK_SQUARES = Array.from({ length: 64 }, (_, i) => [i % 8, Math.floor(i /
   .join("")
 const FLIP_SNAKE = "M420 318C470 395 330 400 335 465S480 490 470 560S350 590 296 634"
 
-function FlipArt() {
+function FlipBoard() {
   return (
-    <svg className="splash-art" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <>
       <defs>
         <clipPath id="flip-board">
           <rect width="600" height="600" rx="26" />
@@ -107,6 +107,22 @@ function FlipArt() {
           </g>
         </g>
       </g>
+    </>
+  )
+}
+
+function FlipArt() {
+  return (
+    <svg className="splash-art" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <FlipBoard />
+    </svg>
+  )
+}
+
+function FlipHeader() {
+  return (
+    <svg className="menu-art" viewBox="-45 268 490 356" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <FlipBoard />
     </svg>
   )
 }
@@ -168,9 +184,9 @@ function GardenArt({ mode }: { mode: Mode }) {
 const STROLL = "M-20 276C40 200 90 210 120 250S210 300 250 240S316 150 346 190"
 
 /** The same garden, cropped for the top of the start screen. */
-export function GardenHeader({ mode }: { mode: Mode }) {
+function GardenHeader({ mode }: { mode: Mode }) {
   return (
-    <svg className="garden-header" viewBox="0 0 390 330" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <svg className="menu-art" viewBox="0 0 390 330" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <rect width="390" height="330" fill="var(--sky-1)" />
       <Orb x={76} y={104} r={38} mode={mode} />
       <path d="M0 214C90 150 190 232 390 168V330H0z" fill="var(--hill-1)" />
@@ -230,13 +246,9 @@ const onRing = (degrees: number) => {
 }
 const RING = `M${onRing(-62)}A132 132 0 1 1 ${onRing(262)}`
 
-function PrintArt() {
+function Medallion() {
   return (
-    <svg className="splash-art" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <Cloth id="cloth-splash" />
-      <rect width="390" height="560" fill="url(#cloth-splash)" />
-      <rect y="548" width="390" height="12" fill="var(--cloth-red)" />
-      <path d="M0 576h390" stroke="var(--cloth-line)" strokeWidth="3" strokeDasharray="3 9" />
+    <>
       <circle cx="195" cy="330" r="176" fill="var(--cloth)" />
       <circle cx="195" cy="330" r="168" fill="var(--color-bg)" />
       <circle cx="195" cy="330" r="160" fill="none" stroke="var(--cloth-red)" strokeWidth="2.5" strokeDasharray="2 8" strokeLinecap="round" />
@@ -252,15 +264,37 @@ function PrintArt() {
           <circle cx="12" cy="10" r="5" fill="var(--snake-eye)" />
         </g>
       </g>
+    </>
+  )
+}
+
+function PrintArt() {
+  return (
+    <svg className="splash-art" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <Cloth id="cloth-splash" />
+      <rect width="390" height="560" fill="url(#cloth-splash)" />
+      <rect y="548" width="390" height="12" fill="var(--cloth-red)" />
+      <path d="M0 576h390" stroke="var(--cloth-line)" strokeWidth="3" strokeDasharray="3 9" />
+      <Medallion />
     </svg>
   )
 }
 
-export function ClothBand() {
+function PrintHeader() {
   return (
-    <svg className="cloth-band" aria-hidden="true">
-      <Cloth id="cloth-band" />
-      <rect width="100%" height="100%" fill="url(#cloth-band)" />
-    </svg>
+    <>
+      <svg className="menu-art" aria-hidden="true">
+        <Cloth id="cloth-header" />
+        <rect width="100%" height="100%" fill="url(#cloth-header)" />
+      </svg>
+      <svg className="menu-art" viewBox="5 140 380 400" aria-hidden="true">
+        <Medallion />
+      </svg>
+    </>
   )
+}
+
+/** The picture at the top of the start screen. */
+export function MenuArt({ look, mode }: { look: Look; mode: Mode }) {
+  return look === "flip" ? <FlipHeader /> : look === "garden" ? <GardenHeader mode={mode} /> : <PrintHeader />
 }

@@ -1,13 +1,11 @@
 import type { ReactNode } from "react"
 import type { GameState, Player } from "@/game/machine"
-import type { Look } from "@/game/themes"
 import { Board } from "./Board"
 import { Dice } from "./Dice"
 import { moverPoint } from "./motion"
 import { WinPop } from "./WinPop"
 
 type Props = {
-  look: Look
   state: GameState
   shake: boolean
   die: { value: number; rollKey: number }
@@ -26,14 +24,14 @@ function news(state: GameState): string {
   return "First to 100 wins"
 }
 
-export function Table({ look, state, shake, die, action, selfId, left, right, extra }: Props) {
+export function Table({ state, shake, die, action, selfId, left, right, extra }: Props) {
   const won = state.phase.type === "won"
   const active = state.phase.type === "won" ? state.phase.who : state.current
   const player = state.players[active]
   const mine = selfId !== undefined && player?.id === selfId
   const title = won ? `${player?.name ?? "Winner"} wins` : mine ? "Your turn" : `${player?.name ?? "Player"}’s turn`
   const dice = <Dice value={die.value} spinning={state.phase.type === "rolling"} rollKey={die.rollKey} />
-  const tapDie = look === "garden" && !(won && action.onClick)
+  const tapDie = !(won && action.onClick)
 
   return (
     <main
@@ -46,8 +44,8 @@ export function Table({ look, state, shake, die, action, selfId, left, right, ex
         <div className="flex min-w-0 items-center gap-3">{left}</div>
         <div className="tools">{right}</div>
       </header>
-      <div className={`play play-${look}`}>
-        <ul className={`scores scores-${look}`} data-count={state.players.length}>
+      <div className="play">
+        <ul className="scores" data-count={state.players.length}>
           {state.players.map((item, index) => (
             <li
               key={item.id ?? `${item.seat}-${index}`}
@@ -60,12 +58,10 @@ export function Table({ look, state, shake, die, action, selfId, left, right, ex
                 {item.kind === "house" && !/^bot/i.test(item.name) ? <span className="text-sm font-normal text-muted">Bot</span> : null}
                 {extra?.(item)}
               </span>
-              {look === "garden" ? (
-                <span className="score-track" aria-hidden="true">
-                  <span style={{ width: `${item.pos}%` }} />
-                </span>
-              ) : null}
-              <span className="score-pos">{item.pos === 0 ? (look === "print" || state.players.length > 3 ? "–" : "Start") : item.pos}</span>
+              <span className="score-track" aria-hidden="true">
+                <span style={{ width: `${item.pos}%` }} />
+              </span>
+              <span className="score-pos">{item.pos === 0 ? (state.players.length > 3 ? "–" : "Start") : item.pos}</span>
             </li>
           ))}
         </ul>
@@ -73,7 +69,7 @@ export function Table({ look, state, shake, die, action, selfId, left, right, ex
           <Board players={state.players} active={active} mover={moverPoint(state)} shake={shake} champion={won} />
           {won && player ? <WinPop name={player.name} seat={player.seat} /> : null}
         </div>
-        <section className={`dock dock-${look}`}>
+        <section className="dock">
           <div className="dock-words">
             <h1 className="turn-name">{title}</h1>
             <p aria-live="polite">{news(state)}</p>
@@ -91,12 +87,9 @@ export function Table({ look, state, shake, die, action, selfId, left, right, ex
                 <span>{action.roll ? "Tap to roll" : action.label}</span>
               </button>
             ) : (
-              <>
-                {look === "garden" ? null : dice}
-                <button type="button" className={action.onClick ? "btn" : "btn btn-wait"} disabled={!action.onClick} onClick={action.onClick}>
-                  {action.label}
-                </button>
-              </>
+              <button type="button" className="btn" onClick={action.onClick}>
+                {action.label}
+              </button>
             )}
           </div>
         </section>

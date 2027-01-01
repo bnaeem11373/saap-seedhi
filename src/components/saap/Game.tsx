@@ -7,12 +7,11 @@ import { DEFAULT_THEME, toTheme, type ThemeId } from "@/game/themes"
 import { useFriends } from "@/lib/account/friends"
 import { resultFor } from "@/lib/account/profile"
 import { useAccount } from "@/lib/account/use-account"
-import { AccountButton, AccountSheet } from "./Account"
 import { useFinishedGame } from "./finished"
 import { useLook } from "./look"
 import { LeaveButton, SureButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
-import { FriendsRow, People, type PeopleTab } from "./People"
+import { NavBar, People, type Page } from "./People"
 import { Setup } from "./Setup"
 import { Splash } from "./Splash"
 import { Table } from "./Table"
@@ -90,6 +89,8 @@ function useScreenHeight() {
       const top = Math.round(viewport?.offsetTop ?? 0)
       document.documentElement.style.setProperty("--app-h", `${height}px`)
       document.documentElement.style.setProperty("--app-top", `${top}px`)
+      // An open keyboard covers part of the page. The bottom bar gives up its room while someone types.
+      document.documentElement.toggleAttribute("data-keyboard", window.innerHeight - height > 150)
     }
     apply()
     window.visualViewport?.addEventListener("resize", apply)
@@ -116,8 +117,7 @@ export function SaapSeedhi() {
   const account = useAccount()
   const { profile } = account
   const friends = useFriends(account.status === "ready")
-  const [accountOpen, setAccountOpen] = useState(false)
-  const [tab, setTab] = useState<PeopleTab>("profile")
+  const [page, setPage] = useState<Page>("home")
   const reduceRef = useRef(false)
   const playedRef = useRef(0)
   const starterRef = useRef(0)
@@ -170,7 +170,7 @@ export function SaapSeedhi() {
   }, [profile?.name])
 
   useEffect(() => {
-    if (account.returned) setAccountOpen(true)
+    if (account.returned) setPage("profile")
   }, [account.returned])
 
   useFinishedGame(state, (finished) => {
@@ -260,7 +260,6 @@ export function SaapSeedhi() {
         code={link.code}
         name={link.name}
         host={link.host}
-        look={look}
         theme={theme}
         onTheme={pickTheme}
         favorite={profile?.seat}
@@ -273,26 +272,20 @@ export function SaapSeedhi() {
     )
   }
 
-  const openAccount = (next: PeopleTab) => {
-    setTab(next)
-    setAccountOpen(true)
-  }
-  const tools = (
-    <>
-      <SoundButton sound={sound} onToggle={toggleSound} />
-      <AccountButton account={account} onOpen={() => openAccount("profile")} />
-    </>
-  )
+  const tools = <SoundButton sound={sound} onToggle={toggleSound} />
 
   if (state.phase.type === "setup") {
-    const people = accountOpen && profile
+    const nav = <NavBar page={page} friends={friends} onPage={setPage} />
     return (
       <main className="shell">
-        {people ? (
-          <People account={account} profile={profile} friends={friends} tab={tab} onTab={setTab} onBack={() => setAccountOpen(false)} />
-        ) : null}
-        {/* Stays mounted behind the profile page, so the players already set up are still there on the way back. */}
-        <div className={people ? "hidden" : "contents"}>
+        {page === "home" ? null : (
+          <>
+            <People account={account} friends={friends} settings={{ theme, sound, exact: state.exact }} page={page} onPage={setPage} />
+            {nav}
+          </>
+        )}
+        {/* Stays mounted behind the other pages, so the players already set up are still there on the way back. */}
+        <div className={page === "home" ? "contents" : "hidden"}>
           {picking ? (
             <OnlineEntry
               tools={tools}
@@ -314,7 +307,7 @@ export function SaapSeedhi() {
               look={look}
               mode={mode}
               tools={tools}
-              friends={<FriendsRow friends={friends} onOpen={() => openAccount("friends")} />}
+              nav={nav}
               initialPlayers={state.players}
               exact={state.exact}
               wins={state.wins}
@@ -334,9 +327,6 @@ export function SaapSeedhi() {
             />
           )}
         </div>
-        {accountOpen && !people ? (
-          <AccountSheet account={account} settings={{ theme, sound, exact: state.exact }} onClose={() => setAccountOpen(false)} />
-        ) : null}
       </main>
     )
   }
@@ -353,7 +343,6 @@ export function SaapSeedhi() {
 
   return (
     <Table
-      look={look}
       state={state}
       shake={shake}
       die={{ value: dieValue, rollKey: diceCueId(state.cues) }}

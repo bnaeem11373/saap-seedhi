@@ -6,8 +6,8 @@ import { SEATS, type Seat } from "@/game/rules"
 import type { Look, Mode, ThemeId } from "@/game/themes"
 import { seatFirst, type Profile } from "@/lib/account/profile"
 import { InstallButton } from "./InstallButton"
-import { LookRow, LookSheet, Sheet, Switch } from "./LookPicker"
-import { ClothBand, GardenHeader } from "./Splash"
+import { LookSheet, Switch } from "./LookPicker"
+import { MenuArt } from "./Splash"
 
 type Props = {
   look: Look
@@ -17,8 +17,8 @@ type Props = {
   wins: Record<string, number>
   me: Profile | null
   tools: ReactNode
-  /** The row that opens friends. */
-  friends: ReactNode
+  /** The bar at the bottom of the start screen. */
+  nav: ReactNode
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
   onName: (name: string) => void
@@ -26,13 +26,12 @@ type Props = {
   onOnline: () => void
 }
 
-export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, friends, theme, onTheme, onName, onStart, onOnline }: Props) {
+export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, nav, theme, onTheme, onName, onStart, onOnline }: Props) {
   const [count, setCount] = useState(Math.min(6, Math.max(2, initialPlayers.length)))
   const [rows, setRows] = useState<Player[]>(() => defaultRoster().map((player, index) => initialPlayers[index] ?? player))
   const [exactFinish, setExactFinish] = useState(exact)
   const [step, setStep] = useState<"menu" | "players">("menu")
   const [lookOpen, setLookOpen] = useState(false)
-  const [editing, setEditing] = useState<number | null>(null)
 
   const signedIn = me !== null
   useEffect(() => {
@@ -51,11 +50,9 @@ export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, frie
   const remove = (index: number) => {
     setRows((current) => [...dropRow(current.slice(0, count), index), ...current.slice(count)])
     setCount(count - 1)
-    setEditing(null)
   }
   const add = () => setCount((current) => Math.min(6, current + 1))
   const winsFor = (name: string) => (me && name === me.name ? me.wins : wins[name]) || 0
-  const start = () => onStart(shown, exactFinish)
 
   const exactRow = <Switch label="Exact roll to finish" note="A six rolls again. Three sixes loses the turn." on={exactFinish} onChange={setExactFinish} />
 
@@ -88,164 +85,68 @@ export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, frie
     </ul>
   )
 
-  if (look === "garden" && step === "menu") {
+  if (step === "menu") {
     return (
-      <div className="screen garden-menu">
-        <div className="garden-top">
-          <GardenHeader mode={mode} />
-          <div className="tools">{tools}</div>
-        </div>
-        <div className="screen-body">
-          <h1 className="text-[2.75rem]">Saap Seedhi</h1>
-          <button type="button" className="big-btn big-btn-main" onClick={() => setStep("players")}>
-            <Smartphone size={30} />
-            <span className="flex-1">
-              <strong>Play on this phone</strong>
-              <span>2 to 6 players, or bots</span>
-            </span>
-            <ChevronRight size={22} />
-          </button>
-          <button type="button" className="big-btn" onClick={onOnline}>
-            <Globe size={30} />
-            <span className="flex-1">
-              <strong>Play online</strong>
-              <span>Share a 4-letter room code</span>
-            </span>
-            <ChevronRight size={22} />
-          </button>
-          <div className="card">{friends}</div>
-        </div>
-        <div className="screen-foot garden-foot">
-          <button type="button" className="text-btn" onClick={() => setLookOpen(true)}>
-            <SlidersHorizontal size={19} />
-            Look and rules
-          </button>
-          <InstallButton className="text-btn" />
-        </div>
-        {lookOpen ? (
-          <LookSheet value={theme} onChange={onTheme} onClose={() => setLookOpen(false)}>
-            {exactRow}
-          </LookSheet>
-        ) : null}
-      </div>
-    )
-  }
-
-  if (look === "print") {
-    const player = editing === null ? null : rows[editing]
-    return (
-      <div className="screen">
-        <div className="cloth-top">
-          <ClothBand />
-          <div className="tools">{tools}</div>
-        </div>
-        <div className="screen-body">
-          <div>
-            <h1 className="text-[min(2.6rem,11vw)]">Take your seats</h1>
-            <p className="text-muted">Tap a seat to change name, color or bot.</p>
+      <>
+        <div className="screen menu">
+          <div className="menu-top">
+            <MenuArt look={look} mode={mode} />
+            <div className="tools">{tools}</div>
           </div>
-          <ul className="grid grid-cols-3 gap-2.5">
-            {shown.map((item, index) => (
-              <li key={index}>
-                <button type="button" className="seat-tile" aria-label={`Change ${item.name}`} onClick={() => setEditing(index)}>
-                  <Token player={item} />
-                  <span className="w-full truncate px-1 font-semibold">{item.name}</span>
-                  <span className="text-sm text-muted">
-                    {item.kind === "house" ? "Bot" : winsFor(item.name) ? `${winsFor(item.name)} won` : "Player"}
-                  </span>
-                </button>
-              </li>
-            ))}
-            {Array.from({ length: 6 - count }, (_, index) => (
-              <li key={`add-${index}`}>
-                <button type="button" className="seat-tile seat-empty" aria-label="Add a player" onClick={add}>
-                  <Plus size={24} />
-                  Add
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="card">
-            {exactRow}
-            <LookRow value={theme} onChange={onTheme} />
-            {friends}
-          </div>
-        </div>
-        <div className="screen-foot">
-          <div className="grid grid-cols-[1fr_1.4fr] gap-2.5">
-            <button type="button" className="btn btn-line" onClick={onOnline}>
-              Play online
+          <div className="screen-body">
+            <h1 className="text-[2.75rem]">Saap Seedhi</h1>
+            <button type="button" className="big-btn big-btn-main" onClick={() => setStep("players")}>
+              <Smartphone size={30} />
+              <span className="flex-1">
+                <strong>Play on this phone</strong>
+                <span>2 to 6 players, or bots</span>
+              </span>
+              <ChevronRight size={22} />
             </button>
-            <button type="button" className="btn" onClick={start}>
-              Start game
+            <button type="button" className="big-btn" onClick={onOnline}>
+              <Globe size={30} />
+              <span className="flex-1">
+                <strong>Play online</strong>
+                <span>Share a 4-letter room code</span>
+              </span>
+              <ChevronRight size={22} />
             </button>
           </div>
-          <InstallButton className="text-btn justify-center" />
-        </div>
-        {player && editing !== null ? (
-          <Sheet title={`Seat ${editing + 1}`} onClose={() => setEditing(null)}>
-            <input
-              className="field"
-              value={player.name}
-              maxLength={16}
-              aria-label={`Player ${editing + 1} name`}
-              onChange={(event) => edit(editing, { name: event.target.value })}
-            />
-            <SeatDots value={player.seat} onPick={(seat) => recolor(editing, seat)} />
-            <div className="card">
-              <Switch label="Bot" note="Rolls for itself" on={player.kind === "house"} onChange={(on) => edit(editing, { kind: on ? "house" : "human" })} />
-            </div>
-            <button type="button" className="btn" onClick={() => setEditing(null)}>
-              Done
+          <div className="screen-foot menu-foot">
+            <button type="button" className="text-btn" onClick={() => setLookOpen(true)}>
+              <SlidersHorizontal size={19} />
+              Look and rules
             </button>
-            {count > 2 ? (
-              <button type="button" className="text-btn justify-center text-danger" onClick={() => remove(editing)}>
-                Remove from the game
-              </button>
-            ) : null}
-          </Sheet>
-        ) : null}
-      </div>
+            <InstallButton className="text-btn" />
+          </div>
+          {lookOpen ? (
+            <LookSheet value={theme} onChange={onTheme} onClose={() => setLookOpen(false)}>
+              {exactRow}
+            </LookSheet>
+          ) : null}
+        </div>
+        {nav}
+      </>
     )
   }
 
   return (
     <div className="screen screen-plain">
       <div className="screen-head">
-        {look === "garden" ? (
-          <button type="button" className="icon-btn" aria-label="Back" onClick={() => setStep("menu")}>
-            <ChevronLeft size={20} />
-          </button>
-        ) : (
-          <span className="display whitespace-nowrap text-[min(1.5rem,6.4vw)]">Saap Seedhi</span>
-        )}
+        <button type="button" className="icon-btn" aria-label="Back" onClick={() => setStep("menu")}>
+          <ChevronLeft size={20} />
+        </button>
         <div className="tools">{tools}</div>
       </div>
       <div className="screen-body">
         <h1 className="text-[2.35rem]">Who’s playing?</h1>
         {list}
-        <div className="card">
-          {exactRow}
-          {look === "flip" ? (
-            <>
-              <LookRow value={theme} onChange={onTheme} />
-              {friends}
-            </>
-          ) : null}
-        </div>
+        <div className="card">{exactRow}</div>
       </div>
       <div className="screen-foot">
-        <button type="button" className="btn" onClick={start}>
+        <button type="button" className="btn" onClick={() => onStart(shown, exactFinish)}>
           Start game
         </button>
-        {look === "flip" ? (
-          <>
-            <button type="button" className="btn btn-soft" onClick={onOnline}>
-              Play online
-            </button>
-            <InstallButton className="text-btn justify-center" />
-          </>
-        ) : null}
       </div>
     </div>
   )

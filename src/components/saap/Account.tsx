@@ -1,97 +1,75 @@
 import { useState } from "react"
-import { UserRound } from "lucide-react"
 import type { Seat } from "@/game/rules"
 import type { ThemeId } from "@/game/themes"
 import type { Account } from "@/lib/account/use-account"
 import { cleanHandle, cleanName, isHandle } from "@/lib/account/profile"
-import { Sheet } from "./LookPicker"
 import { rememberedName } from "./name"
 import { SeatDots } from "./Setup"
 
 const PRIMARY = "btn"
 const PLAIN = "btn btn-soft"
 
-export function AccountButton({ account, onOpen }: { account: Account; onOpen: () => void }) {
-  const { status, profile } = account
-  const label =
-    status === "ready" && profile ? profile.name : status === "new" ? "Finish sign-up" : status === "loading" ? "Loading…" : status === "stuck" ? "Try again" : "Sign in"
+export type AccountSettings = { theme: ThemeId; sound: boolean; exact: boolean }
+
+/** What My profile and Friends show until there is an account. */
+export function NoAccount({ account, settings, friends }: { account: Account; settings: AccountSettings; friends: boolean }) {
+  const { status, error } = account
+  return (
+    <div className="screen-body">
+      {status === "loading" ? <p className="text-muted">Loading your account…</p> : null}
+      {status === "out" ? (
+        <>
+          <h1 className="text-[2.35rem]">{friends ? "Add your friends" : "Save your profile"}</h1>
+          <p className="text-muted">
+            {friends
+              ? "Sign in to add friends and see who has the most wins."
+              : "Keep your name, color, look and wins on any phone, and add friends."}{" "}
+            You can still play without signing in.
+          </p>
+          <GoogleButton account={account} />
+        </>
+      ) : null}
+      {status === "stuck" ? (
+        <>
+          <h1 className="text-[2.35rem]">Account not loaded</h1>
+          <button type="button" className={PRIMARY} onClick={() => void account.retry()}>
+            Try again
+          </button>
+          <button type="button" className={PLAIN} onClick={() => void account.signOut()}>
+            Sign out
+          </button>
+        </>
+      ) : null}
+      {status === "new" ? <NewAccount account={account} settings={settings} /> : null}
+      {error ? (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function GoogleButton({ account }: { account: Account }) {
+  const [busy, setBusy] = useState(false)
   return (
     <button
       type="button"
-      className="pill-btn max-w-[10rem]"
-      aria-label={status === "ready" ? `Your account, ${label}` : label}
-      onClick={onOpen}
+      className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white text-base font-semibold text-[#1f1f1f] disabled:opacity-50"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true)
+        await account.signIn()
+        setBusy(false)
+      }}
     >
-      {status === "ready" && profile ? (
-        <span className="size-4 shrink-0 rounded-full" style={{ background: `var(--color-seat-${profile.seat})` }} />
-      ) : (
-        <UserRound size={16} className="shrink-0" />
-      )}
-      <span className="truncate">{label}</span>
+      <GoogleMark />
+      Continue with Google
     </button>
   )
 }
 
-export function AccountSheet({
-  account,
-  settings,
-  onClose,
-}: {
-  account: Account
-  settings: { theme: ThemeId; sound: boolean; exact: boolean }
-  onClose: () => void
-}) {
-  const { status, error } = account
-
-  const title =
-    status === "out" ? "Save your profile" : status === "loading" ? "Loading your account…" : status === "stuck" ? "Account not loaded" : status === "new" ? "Create your Saap Seedhi account?" : ""
-
-  return (
-    <Sheet title={title} onClose={onClose}>
-        {status === "out" ? <SignedOut account={account} /> : null}
-        {status === "stuck" ? (
-          <>
-            <button type="button" className={PRIMARY} onClick={() => void account.retry()}>
-              Try again
-            </button>
-            <button type="button" className={PLAIN} onClick={() => void account.signOut()}>
-              Sign out
-            </button>
-          </>
-        ) : null}
-        {status === "new" ? <NewAccount account={account} settings={settings} /> : null}
-        {error ? (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        ) : null}
-    </Sheet>
-  )
-}
-
-function SignedOut({ account }: { account: Account }) {
-  const [busy, setBusy] = useState(false)
-  return (
-    <>
-      <p className="text-sm text-muted">Keep your name, color, look and wins on any phone, and add friends. You can still play without signing in.</p>
-      <button
-        type="button"
-        className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white text-base font-semibold text-[#1f1f1f] disabled:opacity-50"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true)
-          await account.signIn()
-          setBusy(false)
-        }}
-      >
-        <GoogleMark />
-        Continue with Google
-      </button>
-    </>
-  )
-}
-
-function NewAccount({ account, settings }: { account: Account; settings: { theme: ThemeId; sound: boolean; exact: boolean } }) {
+function NewAccount({ account, settings }: { account: Account; settings: AccountSettings }) {
   const [name, setName] = useState(() => {
     const saved = rememberedName()
     return saved && !/^Player \d$/.test(saved) ? saved : account.suggestedName
@@ -109,7 +87,8 @@ function NewAccount({ account, settings }: { account: Account; settings: { theme
         setBusy(false)
       }}
     >
-      <p className="text-sm text-muted">
+      <h1 className="text-[2.1rem]">Create your Saap Seedhi account?</h1>
+      <p className="text-muted">
         <span className="break-words text-fg">{account.email}</span> doesn’t have a Saap Seedhi account yet.
       </p>
       <NameFields name={name} handle={handle} seat={seat} onName={setName} onHandle={setHandle} onSeat={setSeat} />
