@@ -51,11 +51,7 @@ export function Table({ state, shake, die, action, selfId, left, right, quiet, r
         <div className="tools">{right}</div>
       </header>
       <div className="play">
-        <ul
-          className="scores"
-          data-count={state.players.length}
-          style={{ ["--letters" as string]: Math.max(...state.players.map((item) => label(item).length)) }}
-        >
+        <ul className="scores" data-count={state.players.length}>
           {state.players.map((item, index) => {
             const reaction = item.id === undefined ? undefined : reactions.filter((one) => one.by === item.id).at(-1)
             return (

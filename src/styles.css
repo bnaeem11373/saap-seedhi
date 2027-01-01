@@ -1133,8 +1133,7 @@
 }
 
 .score-name {
-  /* As wide as the longest name needs. The line beside it gives up the room. */
-  flex: 0 1 calc(2rem + var(--letters, 8) * 0.6em);
+  flex: 1;
   position: relative;
   display: flex;
   align-items: center;
@@ -1199,8 +1198,8 @@ button.score-dot::after {
 }
 
 .score-track {
-  flex: 1 1 2rem;
-  min-width: 1.5rem;
+  flex: none;
+  width: 4.5rem;
   height: 0.5rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-muted) 28%, var(--color-bg));
