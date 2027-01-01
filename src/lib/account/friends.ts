@@ -1,0 +1,91 @@
+import { useCallback, useEffect, useState } from "react"
+import { SEATS, type Seat } from "../../game/rules.ts"
+import { getClient } from "./client"
+
+export type Friend = {
+  handle: string
+  name: string
+  seat: Seat
+  games: number
+  wins: number
+  state: "friend" | "asked_me" | "waiting"
+}
+
+export type Friends = {
+  /** Null until the list has loaded. */
+  list: Friend[] | null
+  failed: boolean
+  refresh: () => Promise<void>
+  /** Sends a request, or accepts theirs. Throws an Error whose message can be shown. */
+  add: (handle: string) => Promise<Friend["state"]>
+  /** Removes a friend, turns down their request or cancels yours. */
+  remove: (handle: string) => Promise<void>
+}
+
+const OFFLINE = "Couldn't reach your friends list. Check your connection and try again."
+
+function readFriend(row: Record<string, unknown>): Friend {
+  return {
+    handle: String(row.handle ?? ""),
+    name: String(row.name ?? ""),
+    seat: SEATS.find((seat) => seat === row.seat) ?? "gold",
+    games: Number(row.games) || 0,
+    wins: Number(row.wins) || 0,
+    state: row.state === "friend" || row.state === "asked_me" ? row.state : "waiting",
+  }
+}
+
+export function useFriends(signedIn: boolean): Friends {
+  const [list, setList] = useState<Friend[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  const call = useCallback(async (name: string, args?: Record<string, unknown>) => {
+    const sb = await getClient()
+    const { data, error } = await sb.rpc(name, args)
+    // P0001 is a message our own database functions wrote for the player.
+    if (error) throw new Error(error.code === "P0001" ? error.message : OFFLINE)
+    return data as unknown
+  }, [])
+
+  const refresh = useCallback(async () => {
+    try {
+      const rows = (await call("saap_friend_list")) as Record<string, unknown>[]
+      setList(rows.map(readFriend))
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    }
+  }, [call])
+
+  useEffect(() => {
+    if (!signedIn) {
+      setList(null)
+      return
+    }
+    void refresh()
+    const onShow = () => {
+      if (document.visibilityState === "visible") void refresh()
+    }
+    document.addEventListener("visibilitychange", onShow)
+    return () => document.removeEventListener("visibilitychange", onShow)
+  }, [signedIn, refresh])
+
+  const add = useCallback(
+    async (handle: string) => {
+      const state = (await call("saap_add_friend", { friend_handle: handle })) as Friend["state"]
+      await refresh()
+      return state
+    },
+    [call, refresh],
+  )
+
+  const remove = useCallback(
+    async (handle: string) => {
+      await call("saap_remove_friend", { friend_handle: handle })
+      await refresh()
+    },
+    [call, refresh],
+  )
+
+  return { list, failed, refresh, add, remove }
+}

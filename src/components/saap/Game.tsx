@@ -4,6 +4,7 @@ import { playCue, unlockAudio } from "@/game/audio"
 import { fairInt, rollDie } from "@/game/die"
 import { initialState, reducer } from "@/game/machine"
 import { DEFAULT_THEME, toTheme, type ThemeId } from "@/game/themes"
+import { useFriends } from "@/lib/account/friends"
 import { resultFor } from "@/lib/account/profile"
 import { useAccount } from "@/lib/account/use-account"
 import { AccountButton, AccountSheet } from "./Account"
@@ -11,6 +12,7 @@ import { useFinishedGame } from "./finished"
 import { useLook } from "./look"
 import { LeaveButton, SureButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
+import { FriendsRow, People, type PeopleTab } from "./People"
 import { Setup } from "./Setup"
 import { Splash } from "./Splash"
 import { Table } from "./Table"
@@ -113,7 +115,9 @@ export function SaapSeedhi() {
   const [booting, setBooting] = useState(true)
   const account = useAccount()
   const { profile } = account
+  const friends = useFriends(account.status === "ready")
   const [accountOpen, setAccountOpen] = useState(false)
+  const [tab, setTab] = useState<PeopleTab>("profile")
   const reduceRef = useRef(false)
   const playedRef = useRef(0)
   const starterRef = useRef(0)
@@ -269,56 +273,68 @@ export function SaapSeedhi() {
     )
   }
 
+  const openAccount = (next: PeopleTab) => {
+    setTab(next)
+    setAccountOpen(true)
+  }
   const tools = (
     <>
       <SoundButton sound={sound} onToggle={toggleSound} />
-      <AccountButton account={account} onOpen={() => setAccountOpen(true)} />
+      <AccountButton account={account} onOpen={() => openAccount("profile")} />
     </>
   )
 
   if (state.phase.type === "setup") {
+    const people = accountOpen && profile
     return (
       <main className="shell">
-        {picking ? (
-          <OnlineEntry
-            tools={tools}
-            onBack={() => setPicking(false)}
-            theme={theme}
-            onTheme={pickTheme}
-            onJoin={(next) => {
-              unlockAudio()
-              try {
-                writeRoom(next)
-              } catch {
-                /* private mode */
-              }
-              setLink(next)
-            }}
-          />
-        ) : (
-          <Setup
-            look={look}
-            mode={mode}
-            tools={tools}
-            initialPlayers={state.players}
-            exact={state.exact}
-            wins={state.wins}
-            me={profile}
-            theme={theme}
-            onTheme={pickTheme}
-            onName={rememberName}
-            onOnline={() => setPicking(true)}
-            onStart={(players, exact) => {
-              unlockAudio()
-              rememberName(players[0]?.name ?? "")
-              if (profile && profile.exact !== exact) void account.save({ exact })
-              const first = fairInt(players.length)
-              starterRef.current = first
-              dispatch({ type: "start", players, exact, first })
-            }}
-          />
-        )}
-        {accountOpen ? (
+        {people ? (
+          <People account={account} profile={profile} friends={friends} tab={tab} onTab={setTab} onBack={() => setAccountOpen(false)} />
+        ) : null}
+        {/* Stays mounted behind the profile page, so the players already set up are still there on the way back. */}
+        <div className={people ? "hidden" : "contents"}>
+          {picking ? (
+            <OnlineEntry
+              tools={tools}
+              onBack={() => setPicking(false)}
+              theme={theme}
+              onTheme={pickTheme}
+              onJoin={(next) => {
+                unlockAudio()
+                try {
+                  writeRoom(next)
+                } catch {
+                  /* private mode */
+                }
+                setLink(next)
+              }}
+            />
+          ) : (
+            <Setup
+              look={look}
+              mode={mode}
+              tools={tools}
+              friends={<FriendsRow friends={friends} onOpen={() => openAccount("friends")} />}
+              initialPlayers={state.players}
+              exact={state.exact}
+              wins={state.wins}
+              me={profile}
+              theme={theme}
+              onTheme={pickTheme}
+              onName={rememberName}
+              onOnline={() => setPicking(true)}
+              onStart={(players, exact) => {
+                unlockAudio()
+                rememberName(players[0]?.name ?? "")
+                if (profile && profile.exact !== exact) void account.save({ exact })
+                const first = fairInt(players.length)
+                starterRef.current = first
+                dispatch({ type: "start", players, exact, first })
+              }}
+            />
+          )}
+        </div>
+        {accountOpen && !people ? (
           <AccountSheet account={account} settings={{ theme, sound, exact: state.exact }} onClose={() => setAccountOpen(false)} />
         ) : null}
       </main>

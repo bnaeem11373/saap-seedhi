@@ -17,6 +17,8 @@ type Props = {
   wins: Record<string, number>
   me: Profile | null
   tools: ReactNode
+  /** The row that opens friends. */
+  friends: ReactNode
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
   onName: (name: string) => void
@@ -24,7 +26,7 @@ type Props = {
   onOnline: () => void
 }
 
-export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, theme, onTheme, onName, onStart, onOnline }: Props) {
+export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, friends, theme, onTheme, onName, onStart, onOnline }: Props) {
   const [count, setCount] = useState(Math.min(6, Math.max(2, initialPlayers.length)))
   const [rows, setRows] = useState<Player[]>(() => defaultRoster().map((player, index) => initialPlayers[index] ?? player))
   const [exactFinish, setExactFinish] = useState(exact)
@@ -111,6 +113,7 @@ export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, them
             </span>
             <ChevronRight size={22} />
           </button>
+          <div className="card">{friends}</div>
         </div>
         <div className="screen-foot garden-foot">
           <button type="button" className="text-btn" onClick={() => setLookOpen(true)}>
@@ -165,6 +168,7 @@ export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, them
           <div className="card">
             {exactRow}
             <LookRow value={theme} onChange={onTheme} />
+            {friends}
           </div>
         </div>
         <div className="screen-foot">
@@ -222,7 +226,12 @@ export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, them
         {list}
         <div className="card">
           {exactRow}
-          {look === "flip" ? <LookRow value={theme} onChange={onTheme} /> : null}
+          {look === "flip" ? (
+            <>
+              <LookRow value={theme} onChange={onTheme} />
+              {friends}
+            </>
+          ) : null}
         </div>
       </div>
       <div className="screen-foot">
@@ -242,9 +251,9 @@ export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, them
   )
 }
 
-function Token({ player }: { player: Player }) {
+export function Token({ player, large }: { player: { name: string; seat: Seat }; large?: boolean }) {
   return (
-    <span className="token" style={{ background: `var(--color-seat-${player.seat})`, color: `var(--seat-ink-${player.seat}, var(--seat-ink))` }}>
+    <span className={large ? "token token-large" : "token"} aria-hidden="true" style={{ background: `var(--color-seat-${player.seat})`, color: `var(--seat-ink-${player.seat}, var(--seat-ink))` }}>
       {player.name.trim().charAt(0).toUpperCase() || "?"}
     </span>
   )

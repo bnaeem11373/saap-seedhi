@@ -3,8 +3,7 @@ import { UserRound } from "lucide-react"
 import type { Seat } from "@/game/rules"
 import type { ThemeId } from "@/game/themes"
 import type { Account } from "@/lib/account/use-account"
-import { cleanName } from "@/lib/account/profile"
-import { SureButton } from "./Leave"
+import { cleanHandle, cleanName, isHandle } from "@/lib/account/profile"
 import { Sheet } from "./LookPicker"
 import { rememberedName } from "./name"
 import { SeatDots } from "./Setup"
@@ -42,10 +41,10 @@ export function AccountSheet({
   settings: { theme: ThemeId; sound: boolean; exact: boolean }
   onClose: () => void
 }) {
-  const { status, profile, error } = account
+  const { status, error } = account
 
   const title =
-    status === "out" ? "Save your profile" : status === "loading" ? "Loading your account…" : status === "stuck" ? "Account not loaded" : status === "new" ? "Create your Saap Seedhi account?" : "Your account"
+    status === "out" ? "Save your profile" : status === "loading" ? "Loading your account…" : status === "stuck" ? "Account not loaded" : status === "new" ? "Create your Saap Seedhi account?" : ""
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -61,7 +60,6 @@ export function AccountSheet({
           </>
         ) : null}
         {status === "new" ? <NewAccount account={account} settings={settings} /> : null}
-        {status === "ready" && profile ? <Ready key={`${profile.name}:${profile.seat}`} account={account} /> : null}
         {error ? (
           <p role="alert" className="text-sm text-danger">
             {error}
@@ -75,7 +73,7 @@ function SignedOut({ account }: { account: Account }) {
   const [busy, setBusy] = useState(false)
   return (
     <>
-      <p className="text-sm text-muted">Keep your name, color, look and wins on any phone. You can still play without signing in.</p>
+      <p className="text-sm text-muted">Keep your name, color, look and wins on any phone, and add friends. You can still play without signing in.</p>
       <button
         type="button"
         className="inline-flex h-14 w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white text-base font-semibold text-[#1f1f1f] disabled:opacity-50"
@@ -98,6 +96,7 @@ function NewAccount({ account, settings }: { account: Account; settings: { theme
     const saved = rememberedName()
     return saved && !/^Player \d$/.test(saved) ? saved : account.suggestedName
   })
+  const [handle, setHandle] = useState(() => cleanHandle(name))
   const [seat, setSeat] = useState<Seat>("gold")
   const [busy, setBusy] = useState(false)
   return (
@@ -106,15 +105,15 @@ function NewAccount({ account, settings }: { account: Account; settings: { theme
       onSubmit={async (event) => {
         event.preventDefault()
         setBusy(true)
-        await account.create({ ...settings, name, seat })
+        await account.create({ ...settings, name, handle, seat })
         setBusy(false)
       }}
     >
       <p className="text-sm text-muted">
         <span className="break-words text-fg">{account.email}</span> doesn’t have a Saap Seedhi account yet.
       </p>
-      <NameAndColor name={name} seat={seat} onName={setName} onSeat={setSeat} />
-      <button type="submit" className={PRIMARY} disabled={busy || !cleanName(name)}>
+      <NameFields name={name} handle={handle} seat={seat} onName={setName} onHandle={setHandle} onSeat={setSeat} />
+      <button type="submit" className={PRIMARY} disabled={busy || !cleanName(name) || !isHandle(handle)}>
         Create account
       </button>
       <button type="button" className={PLAIN} disabled={busy} onClick={() => void account.signOut()}>
@@ -124,72 +123,40 @@ function NewAccount({ account, settings }: { account: Account; settings: { theme
   )
 }
 
-function Ready({ account }: { account: Account }) {
-  const profile = account.profile!
-  const [name, setName] = useState(profile.name)
-  const [seat, setSeat] = useState<Seat>(profile.seat)
-  const [busy, setBusy] = useState(false)
-  const changed = cleanName(name) !== profile.name || seat !== profile.seat
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={async (event) => {
-        event.preventDefault()
-        setBusy(true)
-        await account.save({ name, seat })
-        setBusy(false)
-      }}
-    >
-      <p className="-mt-3 break-words text-muted">{account.email}</p>
-      <dl className="grid grid-cols-3 gap-2 text-center">
-        <Stat label="Games" value={String(profile.games)} />
-        <Stat label="Wins" value={String(profile.wins)} />
-        <Stat label="Win rate" value={profile.games ? `${Math.round((profile.wins / profile.games) * 100)}%` : "–"} />
-      </dl>
-      <NameAndColor name={name} seat={seat} onName={setName} onSeat={setSeat} />
-      <button type="submit" className={PRIMARY} disabled={busy || !changed || !cleanName(name)}>
-        Save
-      </button>
-      <button type="button" className={PLAIN} disabled={busy} onClick={() => void account.signOut()}>
-        Sign out
-      </button>
-      <SureButton className="text-btn w-full justify-center text-danger" onYes={() => void account.remove()}>
-        Delete my Saap Seedhi account
-      </SureButton>
-    </form>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col-reverse rounded-2xl bg-bg py-2">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-xl font-bold tabular-nums">{value}</dd>
-    </div>
-  )
-}
-
-function NameAndColor({
+export function NameFields({
   name,
+  handle,
   seat,
   onName,
+  onHandle,
   onSeat,
 }: {
   name: string
+  handle: string
   seat: Seat
   onName: (name: string) => void
+  onHandle: (handle: string) => void
   onSeat: (seat: Seat) => void
 }) {
   return (
     <>
-      <input
-        value={name}
-        maxLength={16}
-        placeholder="Your name"
-        aria-label="Your account name"
-        className="field"
-        onChange={(event) => onName(event.target.value)}
-      />
+      <label className="flex flex-col gap-1.5">
+        <span className="font-semibold">Name</span>
+        <input value={name} maxLength={16} className="field" onChange={(event) => onName(event.target.value)} />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className="font-semibold">Username</span>
+        <input
+          value={handle}
+          className="field"
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(event) => onHandle(cleanHandle(event.target.value))}
+        />
+        <span className="text-sm text-muted">Friends add you with this. At least 3 letters or numbers.</span>
+      </label>
       <SeatDots value={seat} onPick={onSeat} />
     </>
   )

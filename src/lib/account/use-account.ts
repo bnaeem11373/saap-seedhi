@@ -28,6 +28,17 @@ export type Account = {
 
 const OFFLINE = "Couldn't reach your account. Check your connection and try again."
 
+const SIGN_IN_AGAIN = "You've been signed out. Sign in with Google again to get your account back."
+const HANDLE_TAKEN = "Someone already has that username. Try another."
+/** What the login server answers once the login itself has been deleted or ended. */
+function isLoginGone(error: { name: string; code?: string }): boolean {
+  return error.code === "user_not_found" || error.name === "AuthSessionMissingError"
+}
+
+function isHandleTaken(error: { code: string; message: string }): boolean {
+  return error.code === "23505" && error.message.includes("handle")
+}
+
 function suggestName(user: User | null): string {
   const meta = user?.user_metadata ?? {}
   const full = String(meta.given_name ?? meta.full_name ?? meta.name ?? "")
@@ -48,6 +59,21 @@ export function useAccount(): Account {
     setStatus("out")
   }, [])
 
+  const forget = useCallback(
+    async (note: string | null) => {
+      try {
+        const sb = await getClient()
+        // "local" signs out of this game only. The default would also log them out of Safarpolis.
+        await sb.auth.signOut({ scope: "local" })
+      } catch {
+        /* the saved login is cleared either way */
+      }
+      goOut()
+      setError(note)
+    },
+    [goOut],
+  )
+
   const load = useCallback(async () => {
     setStatus("loading")
     setError(null)
@@ -61,12 +87,29 @@ export function useAccount(): Account {
         if (sessionError && hasSavedSession()) {
           setStatus("stuck")
           setError(OFFLINE)
+        } else if (sessionError) {
+          setError(SIGN_IN_AGAIN)
         }
         return false
       }
       setUser(signedIn)
-      const row = await sb.from("saap_profiles").select(PROFILE_COLUMNS).eq("user_id", signedIn.id).maybeSingle()
+      const find = () => sb.from("saap_profiles").select(PROFILE_COLUMNS).eq("user_id", signedIn.id).maybeSingle()
+      let row = await find()
       if (row.error) throw row.error
+      if (!row.data) {
+        // No account under this login. Either the login was deleted from Safarpolis and this is its leftover,
+        // or it is a new login whose Google account already has one here.
+        const check = await sb.auth.getUser()
+        if (check.error) {
+          if (!isLoginGone(check.error)) throw check.error
+          await forget(SIGN_IN_AGAIN)
+          return true
+        }
+        const reclaimed = await sb.rpc("saap_reclaim")
+        if (reclaimed.error) throw reclaimed.error
+        if (reclaimed.data) row = await find()
+        if (row.error) throw row.error
+      }
       setProfile(row.data ? readProfile(row.data) : null)
       setStatus(row.data ? "ready" : "new")
       return true
@@ -75,7 +118,7 @@ export function useAccount(): Account {
       setError(OFFLINE)
       return true
     }
-  }, [goOut])
+  }, [goOut, forget])
 
   useEffect(() => {
     if (startedRef.current) return
@@ -122,17 +165,7 @@ export function useAccount(): Account {
     }
   }, [])
 
-  const signOut = useCallback(async () => {
-    setError(null)
-    try {
-      const sb = await getClient()
-      // "local" signs out of this game only. The default would also log them out of Safarpolis.
-      await sb.auth.signOut({ scope: "local" })
-    } catch {
-      /* the saved login is cleared either way */
-    }
-    goOut()
-  }, [goOut])
+  const signOut = useCallback(() => forget(null), [forget])
 
   const userId = user?.id
 
@@ -148,7 +181,11 @@ export function useAccount(): Account {
           .select(PROFILE_COLUMNS)
           .single()
         // Already created on another phone: use that account.
-        if (row.error?.code === "23505") return await load()
+        if (row.error?.code === "23505") {
+          if (!isHandleTaken(row.error)) return await load()
+          setError(HANDLE_TAKEN)
+          return false
+        }
         if (row.error) throw row.error
         setProfile(readProfile(row.data))
         setStatus("ready")
@@ -169,6 +206,10 @@ export function useAccount(): Account {
         const sb = await getClient()
         const next = edit.name === undefined ? edit : { ...edit, name: cleanName(edit.name) }
         const row = await sb.from("saap_profiles").update(next).eq("user_id", userId).select(PROFILE_COLUMNS).single()
+        if (row.error && isHandleTaken(row.error)) {
+          setError(HANDLE_TAKEN)
+          return false
+        }
         if (row.error) throw row.error
         setProfile(readProfile(row.data))
         return true

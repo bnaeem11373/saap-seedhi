@@ -1,16 +1,22 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import { defaultRoster, initialState } from "../../game/machine.ts"
-import { cleanName, readProfile, resultFor, seatFirst } from "./profile.ts"
+import { cleanHandle, cleanName, isHandle, readProfile, resultFor, seatFirst } from "./profile.ts"
 
 describe("account profile", () => {
   it("falls back to safe values for anything unexpected in the saved row", () => {
     const profile = readProfile({ name: "  ", seat: "pink", theme: "disco", games: null })
-    assert.deepEqual(profile, { name: "Player", seat: "gold", theme: "garden-auto", sound: true, exact: true, games: 0, wins: 0 })
+    assert.deepEqual(profile, { name: "Player", handle: null, seat: "gold", theme: "garden-auto", sound: true, exact: true, games: 0, wins: 0 })
   })
 
   it("never leaves a trailing space when a long name is cut", () => {
     assert.equal(cleanName("  abcdefghijklmno pq"), "abcdefghijklmno")
+  })
+
+  it("turns typed text into a username the database accepts", () => {
+    assert.equal(cleanHandle(" @Chloe Ann!"), "chloeann")
+    assert.ok(isHandle(cleanHandle("A.very_long.username.here")))
+    assert.ok(!isHandle("ab"))
   })
 
   it("seats the account holder first without two players sharing a color", () => {

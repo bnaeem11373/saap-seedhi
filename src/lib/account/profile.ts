@@ -4,6 +4,8 @@ import { toTheme, type ThemeId } from "../../game/themes.ts"
 
 export type Profile = {
   name: string
+  /** The username friends add. Null for accounts made before friends existed. */
+  handle: string | null
   seat: Seat
   theme: ThemeId
   sound: boolean
@@ -12,17 +14,27 @@ export type Profile = {
   wins: number
 }
 
-export type ProfileEdit = Partial<Pick<Profile, "name" | "seat" | "theme" | "sound" | "exact">>
+export type ProfileEdit = Partial<Pick<Profile, "name" | "handle" | "seat" | "theme" | "sound" | "exact">>
 
-export const PROFILE_COLUMNS = "name, seat, theme, sound, exact, games, wins"
+export const PROFILE_COLUMNS = "name, handle, seat, theme, sound, exact, games, wins"
 
 export function cleanName(raw: string): string {
   return raw.trim().slice(0, 16).trim()
 }
 
+/** What a typed username becomes: small letters, numbers, dots and underscores. */
+export function cleanHandle(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9._]/g, "").slice(0, 16)
+}
+
+export function isHandle(handle: string): boolean {
+  return /^[a-z0-9._]{3,16}$/.test(handle)
+}
+
 export function readProfile(row: Record<string, unknown>): Profile {
   return {
     name: cleanName(String(row.name ?? "")) || "Player",
+    handle: typeof row.handle === "string" ? row.handle : null,
     seat: SEATS.find((seat) => seat === row.seat) ?? "gold",
     theme: toTheme(row.theme),
     sound: row.sound !== false,

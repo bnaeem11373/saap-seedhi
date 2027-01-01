@@ -20,8 +20,8 @@ Two to six players on one screen, or online with a room code. Mark a seat **Bot*
 | `src/game/machine.ts` | Turn state machine |
 | `src/game/audio.ts` | Dice, climb, slide, and win sounds |
 | `src/components/saap/` | Board, die, and the match screen |
-| `src/lib/account/` | Google sign-in and the saved profile |
-| `supabase/migrations/` | The account table and its privacy rules |
+| `src/lib/account/` | Google sign-in, the saved profile and friends |
+| `supabase/migrations/` | The account and friends tables and their privacy rules |
 
 Wins, sound, and the exact-finish setting stay in the browser (`localStorage` key `saap-seedhi-v1`).
 
@@ -29,7 +29,11 @@ Wins, sound, and the exact-finish setting stay in the browser (`localStorage` ke
 
 There are three looks (Flip side, Garden, Block print), each in light and dark. A new player gets Garden and follows the phone's light or dark setting. Names and ids are in `src/game/themes.ts`, colors in `src/styles.css`, and splash art in `src/components/saap/Splash.tsx`.
 
-Signing in is optional. It uses Google through the same Supabase project as Safarpolis, but the accounts are separate: someone has a Saap Seedhi account only after they tap **Create account** here, which adds their row to `saap_profiles`. The name, color, theme, settings, games and wins are saved there.
+Signing in is optional. It uses Google through the same Supabase project as Safarpolis, but the accounts are separate: someone has a Saap Seedhi account only after they tap **Create account** here, which adds their row to `saap_profiles`. The name, username, color, theme, settings, games and wins are saved there.
+
+Both games share one login, and deleting a Safarpolis account deletes that login. The Saap Seedhi account stays: its row remembers the Google account it belongs to, and `saap_reclaim` gives it back the next time that person signs in here with Google. Only **Delete my Saap Seedhi account** in the game removes it.
+
+Friends are added by username and are separate from Safarpolis friends. `saap_friends` can be reached only through the `saap_friend_list`, `saap_add_friend` and `saap_remove_friend` functions, and scores show only once both people are friends.
 
 Supabase already sends players back to `https://bnaeem11373.github.io/saap-seedhi/` after Google. If the game moves to another web address, add that address in Supabase under Authentication > URL Configuration > Redirect URLs.
 
