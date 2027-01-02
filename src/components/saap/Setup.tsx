@@ -5,7 +5,6 @@ import { dropRow, pickSeat } from "@/game/roster"
 import { SEATS, type Seat } from "@/game/rules"
 import type { Look, Mode, ThemeId } from "@/game/themes"
 import { seatFirst, type Profile } from "@/lib/account/profile"
-import { InstallButton } from "./InstallButton"
 import { NameInput } from "./fit"
 import { LookSheet, Switch } from "./LookPicker"
 import { LegalLinks } from "./Safety"
@@ -26,9 +25,13 @@ type Props = {
   onName: (name: string) => void
   onStart: (players: Player[], exact: boolean) => void
   onOnline: () => void
+  /** Opens the home screen guide. Not there once the game is installed. */
+  onInstall?: () => void
+  /** The home screen guide, when it is open. */
+  guide: ReactNode
 }
 
-export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, nav, theme, onTheme, onName, onStart, onOnline }: Props) {
+export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, nav, theme, onTheme, onName, onStart, onOnline, onInstall, guide }: Props) {
   const [count, setCount] = useState(Math.min(6, Math.max(2, initialPlayers.length)))
   const [rows, setRows] = useState<Player[]>(() => defaultRoster().map((player, index) => initialPlayers[index] ?? player))
   const [exactFinish, setExactFinish] = useState(exact)
@@ -114,13 +117,20 @@ export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, nav,
               <SlidersHorizontal size={19} />
               Look and rules
             </button>
-            <InstallButton className="text-btn" />
+            {onInstall ? (
+              <button type="button" className="text-btn" onClick={onInstall}>
+                <Plus size={19} />
+                Add to Home Screen
+              </button>
+            ) : null}
           </div>
           {lookOpen ? (
             <LookSheet value={theme} onChange={onTheme} onClose={() => setLookOpen(false)} foot={<LegalLinks />}>
               {exactRow}
             </LookSheet>
-          ) : null}
+          ) : (
+            guide
+          )}
         </div>
         {nav}
       </>

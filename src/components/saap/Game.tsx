@@ -10,6 +10,7 @@ import { useFriends } from "@/lib/account/friends"
 import { resultFor } from "@/lib/account/profile"
 import { useAccount } from "@/lib/account/use-account"
 import { useFinishedGame } from "./finished"
+import { firstGuide, guideClosed, HomeGuide, useInstall, type Guide } from "./HomeGuide"
 import { useLook } from "./look"
 import { clearInvite, invitedRoom } from "./invite"
 import { LeaveButton, SureButton } from "./Leave"
@@ -122,6 +123,9 @@ export function SaapSeedhi() {
   const { profile } = account
   const friends = useFriends(account.status === "ready")
   const [page, setPage] = useState<Page>("home")
+  const install = useInstall()
+  const [asked, setAsked] = useState(false)
+  const [greet, setGreet] = useState<Guide | null>(() => firstGuide(readRoom() !== null))
   const enterRoom = (room: { code: string; name: string; host: boolean }) => {
     clearInvite()
     try {
@@ -306,6 +310,14 @@ export function SaapSeedhi() {
 
   if (state.phase.type === "setup") {
     const nav = <NavBar page={page} friends={friends} onPage={setPage} />
+    // The guide that opens by itself waits until it is known whether this player is signed in.
+    const waits = account.status === "loading" || (greet === "tip" && account.status !== "out")
+    const guide = asked ? "steps" : waits ? null : greet
+    const closeGuide = () => {
+      if (guide) guideClosed(guide)
+      setAsked(false)
+      setGreet(null)
+    }
     return (
       <main className="shell">
         {page === "home" ? null : (
@@ -345,6 +357,31 @@ export function SaapSeedhi() {
               onTheme={pickTheme}
               onName={rememberName}
               onOnline={() => setPicking(true)}
+              onInstall={
+                install.installed
+                  ? undefined
+                  : () => {
+                      unlockAudio()
+                      if (sound) playCue("ladder", look)
+                      setAsked(true)
+                    }
+              }
+              guide={
+                guide ? (
+                  <HomeGuide
+                    kind={guide}
+                    signedIn={account.status !== "out"}
+                    onAdd={install.oneTap ? () => void install.add().then((done) => done && closeGuide()) : undefined}
+                    onSignIn={() => {
+                      closeGuide()
+                      // If Google can't be reached, that page says so.
+                      setPage("profile")
+                      return account.signIn()
+                    }}
+                    onClose={closeGuide}
+                  />
+                ) : null
+              }
               onStart={(players, exact) => {
                 unlockAudio()
                 rememberName(players[0]?.name ?? "")

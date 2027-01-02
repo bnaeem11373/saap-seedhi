@@ -28,7 +28,7 @@ export function NoAccount({ account, settings, friends }: { account: Account; se
               : "Keep your name, color, look and wins on any phone, and add friends."}{" "}
             You can still play without signing in.
           </p>
-          <GoogleButton account={account} />
+          <GoogleButton onPress={account.signIn} />
           <AgreeLine doing="signing in" />
         </>
       ) : null}
@@ -53,7 +53,7 @@ export function NoAccount({ account, settings, friends }: { account: Account; se
   )
 }
 
-function GoogleButton({ account }: { account: Account }) {
+export function GoogleButton({ onPress }: { onPress: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   return (
     <button
@@ -62,7 +62,7 @@ function GoogleButton({ account }: { account: Account }) {
       disabled={busy}
       onClick={async () => {
         setBusy(true)
-        await account.signIn()
+        await onPress()
         setBusy(false)
       }}
     >
