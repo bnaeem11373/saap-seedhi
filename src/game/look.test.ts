@@ -3,11 +3,11 @@ import { describe, it } from "node:test"
 import { defaultRoster } from "./machine.ts"
 import { dropRow, pickSeat } from "./roster.ts"
 import { LINKS, snakeCurve, squareCenter } from "./rules.ts"
-import { DEFAULT_THEME, LOOKS, isTheme, splitTheme, toTheme } from "./themes.ts"
+import { DEFAULT_THEME, LOOKS, isNight, isTheme, splitTheme, toTheme } from "./themes.ts"
 
 describe("themes", () => {
-  it("accepts every look in light, dark and auto", () => {
-    for (const look of LOOKS) for (const mode of ["light", "dark", "auto"]) assert.ok(isTheme(`${look.id}-${mode}`))
+  it("accepts every look in light, dark and auto, and the night look only in dark", () => {
+    for (const look of LOOKS) for (const mode of ["light", "dark", "auto"]) assert.equal(isTheme(`${look.id}-${mode}`), mode === "dark" || !isNight(look.id))
     assert.deepEqual(splitTheme("print-dark"), { look: "print", mode: "dark" })
   })
 

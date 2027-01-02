@@ -70,3 +70,8 @@ export function resultFor(state: GameState, isMe: (player: Player) => boolean): 
   const mine = state.players.findIndex((player) => player.kind === "human" && isMe(player))
   return mine < 0 ? null : mine === state.phase.who
 }
+
+/** Players with the same number of wins share a place. */
+export function rankOf(board: { wins: number }[], wins: number): number {
+  return 1 + board.filter((player) => player.wins > wins).length
+}

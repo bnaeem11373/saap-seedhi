@@ -339,6 +339,69 @@
   --cloth-pale: #d8d5de;
 }
 
+[data-look="doomsday"] {
+  --font-sans: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Grenze Gotisch", "Alegreya Sans", serif;
+  --display-weight: 650;
+  --round: 7px;
+  --round-btn: 7px;
+}
+
+[data-look="doomsday"][data-mode="dark"] {
+  color-scheme: dark;
+  --color-bg: #0a1310;
+  --color-surface: #17261f;
+  --color-soft: #253c31;
+  --color-fg: #e8eddc;
+  --color-muted: #a8baa9;
+  --color-line: #2c4438;
+  --color-primary: #38b76b;
+  --color-on-primary: #03140a;
+  --color-danger: #f08d7c;
+  --color-seat-gold: #7fb4e0;
+  --color-seat-jade: #e3bd5b;
+  --color-seat-coral: #e5766a;
+  --color-seat-ivory: #63c07c;
+  --color-seat-violet: #b68fe0;
+  --color-seat-amber: #ec9748;
+  --color-seat-pink: #f5a0cb;
+  --color-seat-teal: #2fc4b8;
+  --color-seat-brown: #a5714e;
+  --color-seat-sky: #cdeeff;
+  --color-seat-lime: #c8e85a;
+  --color-seat-grey: #8a949a;
+  --seat-ink: #0b1512;
+  --b1: #1f3229;
+  --b2: #14221b;
+  --b-num: #b3c6b4;
+  --b-goal: #cfa548;
+  --b-goal-ink: #241a04;
+  --gold: #c8a04a;
+  --rail: #b48f45;
+  --rung: #86703c;
+  --snake-a: #1f8f50;
+  --snake-a-lt: #8df0ae;
+  --snake-b: #7f8e92;
+  --snake-b-lt: #e4eceb;
+  --snake-eye: #0b1512;
+  --iron-edge: #050b08;
+  --tongue: #e5766a;
+  --glow: #c6ff8a;
+  --bolt: #e6ffe0;
+  --sky-1: #050b09;
+  --sky-2: #1f7a4b;
+  --peaks: #0f3324;
+  --cloud-1: #0a1713;
+  --cloud-2: #143527;
+  --castle: #0c1a14;
+  --castle-lit: #1d3429;
+  --castle-deep: #040806;
+  --flag: #38b76b;
+  --crag: #0b1611;
+  --crag-lit: #16281f;
+  --ground: #0a1310;
+}
+
 [data-look="ragdoll"][data-mode="light"] {
   color-scheme: light;
   --color-bg: #f2e8dc;
@@ -472,6 +535,8 @@
     background: var(--color-bg);
     height: 100%;
     overflow: hidden;
+    /* Read by the code that measures the screen. The page itself never scrolls. */
+    scroll-padding-top: env(safe-area-inset-top, 0px);
   }
   body {
     margin: 0;
@@ -502,6 +567,13 @@
     outline: 3px solid var(--color-primary);
     outline-offset: 2px;
   }
+  /* An iPhone opens a home screen app one status bar too short. It grows to fit a page of 100vh, but not of 100% or 100dvh. */
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    html,
+    body {
+      height: 100vh;
+    }
+  }
   ::selection {
     background: var(--color-primary);
     color: var(--color-on-primary);
@@ -523,6 +595,28 @@
   flex-direction: column;
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   background: var(--color-bg);
+}
+
+/* iPhones blur a little more than the status bar at the top of a home screen app. */
+[data-notch] .shell {
+  --top: calc(env(safe-area-inset-top, 0px) + 1.4rem);
+}
+
+/* When it stays too short, only the page's own color shows in the strip below. */
+[data-short] .shell {
+  --bottom: 0.5rem;
+}
+
+html[data-short]:has(.nav) {
+  background: var(--color-surface);
+}
+
+html[data-short]:has(.nav):has(.sheet-back) {
+  background: color-mix(in srgb, var(--color-surface) 45%, rgb(10 16 18));
+}
+
+html[data-short] .nav {
+  padding-bottom: 0.25rem;
 }
 
 .screen {
@@ -808,6 +902,11 @@
 
 .switch:checked {
   background: var(--color-primary);
+}
+
+.switch:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .switch:checked::after {
@@ -1510,11 +1609,13 @@
   font-size: min(1.1rem, 5.8cqw);
 }
 
-[data-look="ragdoll"] .menu-top {
+[data-look="ragdoll"] .menu-top,
+[data-look="doomsday"] .menu-top {
   overflow: hidden;
 }
 
-[data-look="ragdoll"] .menu-art {
+[data-look="ragdoll"] .menu-art,
+[data-look="doomsday"] .menu-art {
   overflow: visible;
 }
 
@@ -2235,6 +2336,94 @@ button.score-dot::after {
 
 .pip.on {
   background: var(--pip, var(--color-fg));
+}
+
+/* Doomsday: iron plates, gold edges and a green glow. */
+[data-look="doomsday"] {
+  --die: linear-gradient(145deg, #2c4a3c, #15261e);
+  --pip: var(--glow);
+}
+
+[data-look="doomsday"] body,
+[data-look="doomsday"] .shell {
+  background-image: radial-gradient(120% 55% at 50% 0, rgb(40 128 80 / 0.28), transparent 75%);
+}
+
+[data-look="doomsday"] .die-flat {
+  box-shadow:
+    inset 0 0 0 2px var(--gold),
+    inset 0 0 0 4px rgb(5 11 8 / 0.7);
+}
+
+[data-look="doomsday"] .pip.on {
+  box-shadow: 0 0 7px rgb(198 255 138 / 0.65);
+}
+
+[data-look="doomsday"] .btn:not(.btn-soft, :disabled),
+[data-look="doomsday"] .big-btn-main {
+  background: linear-gradient(#46c97b, #239352);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 240 190 / 0.5),
+    inset 0 -3px 0 rgb(3 20 10 / 0.25);
+}
+
+/* A rivet in each corner of a plate. */
+[data-look="doomsday"] :is(.card, .big-btn:not(.big-btn-main), .sheet) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 34%, transparent);
+}
+
+[data-look="doomsday"] .sheet {
+  --rivet: radial-gradient(circle at 40% 35%, #f2d891 0 20%, var(--gold) 45%, #6b5220 95%) no-repeat;
+  background:
+    var(--rivet) 7px 7px / 6px 6px,
+    var(--rivet) calc(100% - 7px) 7px / 6px 6px,
+    var(--rivet) 7px calc(100% - 7px) / 6px 6px,
+    var(--rivet) calc(100% - 7px) calc(100% - 7px) / 6px 6px,
+    var(--color-surface);
+}
+
+/* Keeps the flag clear of the phone's camera. The sky still runs up behind it. */
+[data-look="doomsday"] .menu-art {
+  margin-top: env(safe-area-inset-top, 0px);
+  height: calc(100% - env(safe-area-inset-top, 0px));
+}
+
+/* Alegreya's numbers hang below the line unless asked not to. */
+[data-look="doomsday"] {
+  font-variant-numeric: lining-nums;
+}
+
+[data-look="doomsday"] .menu-art .storm-bolt {
+  animation: strike 9s linear 2s infinite both;
+}
+
+[data-look="doomsday"] .menu-art .storm-flash {
+  animation: strike-sky 9s linear 2s infinite both;
+}
+
+@keyframes strike {
+  0%,
+  9%,
+  100% {
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+  4% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes strike-sky {
+  0%,
+  6%,
+  100% {
+    opacity: 0;
+  }
+  1% {
+    opacity: 0.2;
+  }
 }
 
 /* Paw prints instead of dots. */

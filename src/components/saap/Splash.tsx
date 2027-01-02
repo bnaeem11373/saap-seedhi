@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react"
 import type { Look, Mode } from "@/game/themes"
+import { CastleArt, CastleHeader } from "./Castle"
 import { CatFace } from "./Cats"
 import { fur, hairs, plume, trackFrom } from "./fur"
 import { playSplash, splashFur } from "./splash-motion"
@@ -7,6 +8,7 @@ import { playSplash, splashFur } from "./splash-motion"
 const TAU = Math.PI * 2
 
 const TAGLINES = {
+  doomsday: "Climb to the throne. Kneel to no snake.",
   flip: "From the back of the Ludo board",
   garden: "Climb slow. Watch the grass.",
   ragdoll: "Climb high. Flop back down.",
@@ -21,7 +23,7 @@ export function Splash({ look, mode, onSkip }: { look: Look; mode: Mode; onSkip:
   return (
     <main className={`splash splash-${look}`} aria-busy="true" aria-live="polite" onClick={onSkip}>
       <div ref={stageRef} className="splash-stage">
-        {look === "flip" ? <FlipArt /> : look === "garden" ? <GardenArt mode={mode} /> : look === "print" ? <PrintArt /> : <RagdollArt mode={mode} />}
+        {look === "doomsday" ? <CastleArt /> : look === "flip" ? <FlipArt /> : look === "garden" ? <GardenArt mode={mode} /> : look === "print" ? <PrintArt /> : <RagdollArt mode={mode} />}
         <div className="splash-words">
           <h1>Saap Seedhi</h1>
           {look === "print" ? (
@@ -471,5 +473,5 @@ function RagdollHeader({ mode }: { mode: Mode }) {
 
 /** The picture at the top of the start screen. */
 export function MenuArt({ look, mode }: { look: Look; mode: Mode }) {
-  return look === "flip" ? <FlipHeader /> : look === "garden" ? <GardenHeader mode={mode} /> : look === "print" ? <PrintHeader /> : <RagdollHeader mode={mode} />
+  return look === "doomsday" ? <CastleHeader /> : look === "flip" ? <FlipHeader /> : look === "garden" ? <GardenHeader mode={mode} /> : look === "print" ? <PrintHeader /> : <RagdollHeader mode={mode} />
 }

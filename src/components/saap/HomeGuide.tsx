@@ -38,7 +38,7 @@ function isIphone() {
 
 const isAndroid = () => /Android/i.test(navigator.userAgent)
 
-function isInstalled() {
+export function isInstalled() {
   const nav = navigator as Navigator & { standalone?: boolean }
   return window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true
 }

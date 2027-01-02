@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import { defaultRoster, initialState, type Player } from "../../game/machine.ts"
-import { cleanHandle, cleanName, isHandle, readProfile, resultFor, seatFirst } from "./profile.ts"
+import { cleanHandle, cleanName, isHandle, rankOf, readProfile, resultFor, seatFirst } from "./profile.ts"
 
 describe("account profile", () => {
   it("falls back to safe values for anything unexpected in the saved row", () => {
@@ -58,5 +58,12 @@ describe("account profile", () => {
   it("still counts an online win when the others left", () => {
     const [me, bot] = seatFirst(defaultRoster(), { name: "Chloe", seat: "gold" })
     assert.equal(resultFor(over([{ ...me, id: "a" }, { ...bot, id: "b" }], 0), chloe), true)
+  })
+})
+
+describe("most wins", () => {
+  it("gives players with the same number of wins the same place", () => {
+    const board = [{ wins: 4 }, { wins: 4 }, { wins: 2 }, { wins: 0 }]
+    assert.deepEqual(board.map((player) => rankOf(board, player.wins)), [1, 1, 3, 4])
   })
 })

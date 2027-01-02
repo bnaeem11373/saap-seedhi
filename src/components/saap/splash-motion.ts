@@ -29,7 +29,8 @@ function snake(svg: SVGSVGElement): (p: number) => void {
   const dots = part<SVGPathElement>(svg, "snake-dots")
   const head = part(svg, "snake-head")
   const length = dots.getTotalLength()
-  const dash = Number(dots.getAttribute("stroke-dasharray")?.split(" ")[1]) + 1
+  const [mark, gap] = (dots.getAttribute("stroke-dasharray") ?? "1 27").split(" ").map(Number)
+  const dash = mark + gap
   const first = -Number(dots.getAttribute("stroke-dashoffset") ?? 0)
 
   const at = (distance: number) => {
@@ -55,7 +56,7 @@ function snake(svg: SVGSVGElement): (p: number) => void {
     }
     const count = Math.floor((drawn - first) / dash)
     dots.style.visibility = count > 0 ? "visible" : "hidden"
-    dots.setAttribute("stroke-dasharray", `${`1 ${dash - 1} `.repeat(Math.max(0, count - 1))}1 9999`)
+    dots.setAttribute("stroke-dasharray", `${`${mark} ${gap} `.repeat(Math.max(0, count - 1))}${mark} 9999`)
     const { x, y, angle } = at(drawn)
     const cos = Math.cos(angle)
     const sin = Math.sin(angle)
@@ -128,6 +129,32 @@ function print(svg: SVGSVGElement): Draw {
   }
 }
 
+/** How bright a strike still is, this long after it. One strike a second at most, so nothing flickers. */
+const afterglow = (t: number, at: number) => (t < at ? 0 : Math.exp(-(t - at) * 5))
+
+/** The castle rises out of the dark, lightning wakes its windows, and the snake comes up at the second strike. */
+function doomsday(svg: SVGSVGElement): Draw {
+  const clouds = [...part(svg, "clouds").children] as SVGPathElement[]
+  const castle = part(svg, "castle")
+  const ground = part(svg, "ground")
+  const windows = [...part(svg, "windows").children] as SVGPathElement[]
+  const bolt = part(svg, "bolt")
+  const flash = part(svg, "flash")
+  const slither = snake(svg)
+  const climb = ladder(svg)
+  return (t) => {
+    const drift = 1 - easeOut(during(t, 0, 1.6))
+    clouds.forEach((cloud, i) => cloud.setAttribute("transform", `translate(${(i ? 130 : -130) * drift} ${-60 * drift})`))
+    castle.setAttribute("transform", `translate(0 ${240 * (1 - easeOut(during(t, 0, 0.75)))})`)
+    ground.setAttribute("transform", `translate(0 ${80 * (1 - easeOut(during(t, 0, 0.6)))})`)
+    windows.forEach((window, i) => (window.style.visibility = t > 0.82 + i * 0.07 ? "visible" : "hidden"))
+    bolt.setAttribute("opacity", String(Math.max(afterglow(t, 0.75), t >= 1.85 ? 1 : 0)))
+    flash.setAttribute("opacity", String(0.3 * Math.max(afterglow(t, 0.75), t < SCENE_SECONDS ? afterglow(t, 1.85) : 0)))
+    climb(easeOut(during(t, 0.9, 1.45)))
+    slither(easeInOut(during(t, 0.95, 2.05)))
+  }
+}
+
 const LONG_CAT = trackFrom("M132 640C210 640 268 606 262 540S98 470 92 388S214 300 212 214")
 
 /** The splash cat's coat when it has stretched this far out of its basket. */
@@ -174,7 +201,7 @@ function ragdoll(svg: SVGSVGElement): Draw {
   }
 }
 
-const SCENES: Record<Look, (svg: SVGSVGElement) => Draw> = { flip, garden, print, ragdoll }
+const SCENES: Record<Look, (svg: SVGSVGElement) => Draw> = { doomsday, flip, garden, print, ragdoll }
 
 /** Plays the scene once. The drawing itself is the last frame, so it is right even if this never runs. */
 export function playSplash(svg: SVGSVGElement, look: Look): () => void {

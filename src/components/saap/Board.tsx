@@ -1,6 +1,7 @@
 import { memo } from "react"
 import type { Look } from "@/game/themes"
 import { cellSize, ladderDraw, layoutOf, porchPoint, snakeCurve, squareCenter, squareOrigin, type Board as BoardPlan, type Layout, type Point, type Seat } from "@/game/rules"
+import { IronHeads, IronSnakes, KEEP } from "./Castle"
 import { CatTree, LongCatFaces, LongCats, PIECE_EARS } from "./Cats"
 import { CoinArt } from "./Coin"
 import type { Mover, Sent } from "./motion"
@@ -50,7 +51,9 @@ const DARK_SQUARES = SQUARES.filter((n) => {
 const STAR = "M0-28 7.600-9.500 27-8.500 12 4 17 23 0 12.500-17 23-12 4-27-8.500-7.600-9.500z"
 
 /** Everything that never moves, so a moving piece does not redraw it. */
-const Ground = memo(function Ground({ cats, layout }: { cats: boolean; layout: Layout }) {
+const Ground = memo(function Ground({ look, layout }: { look: Look; layout: Layout }) {
+  const cats = look === "ragdoll"
+  const iron = look === "doomsday"
   const { links, stars } = layout
   const goal = squareOrigin(100)
   const snakes = links.filter((link) => link.kind === "snake")
@@ -59,6 +62,7 @@ const Ground = memo(function Ground({ cats, layout }: { cats: boolean; layout: L
       <rect x="18" y="18" width="960" height="960" rx="14" fill="var(--b1)" />
       <path d={DARK_SQUARES} fill="var(--b2)" />
       <rect x={goal.x} y={goal.y} width={CELL} height={CELL} fill="var(--b-goal)" />
+      {iron ? <path d={KEEP} transform={`translate(${goal.x + 21} ${goal.y + 20}) scale(0.9)`} fill="var(--b-goal-ink)" opacity="0.8" /> : null}
       {stars.map((n) => {
         const at = squareOrigin(n)
         return (
@@ -79,7 +83,7 @@ const Ground = memo(function Ground({ cats, layout }: { cats: boolean; layout: L
           </g>
         )
       })}
-      {cats ? <LongCats links={links} /> : snakes.map((link, index) => {
+      {cats ? <LongCats links={links} /> : iron ? <IronSnakes links={links} /> : snakes.map((link, index) => {
         const { d } = snakeCurve(link)
         const tone = index % 2 ? "b" : "a"
         return (
@@ -104,7 +108,7 @@ const Ground = memo(function Ground({ cats, layout }: { cats: boolean; layout: L
           )
         })}
       </g>
-      {cats ? <LongCatFaces links={links} /> : snakes.map((link, index) => {
+      {cats ? <LongCatFaces links={links} /> : iron ? <IronHeads links={links} /> : snakes.map((link, index) => {
         const { head, angle } = snakeCurve(link)
         return (
           <g key={link.start} transform={`translate(${head.x} ${head.y}) rotate(${angle})`}>
@@ -115,6 +119,7 @@ const Ground = memo(function Ground({ cats, layout }: { cats: boolean; layout: L
         )
       })}
       <rect x="18" y="986" width="960" height="44" rx="14" fill="var(--b1)" />
+      {iron ? <path d="M19.500 19.500h957v957h-957zM19.500 987.500h957v41h-957z" fill="none" stroke="var(--rail)" strokeWidth="3" strokeLinejoin="round" /> : null}
       <text x="36" y="1017" fill="var(--b-num)" fontFamily="var(--font-sans)" fontSize="25" fontWeight="600">
         Start
       </text>
@@ -129,7 +134,7 @@ export function Board({ players, active, movers, sent, plan, shake, champion = f
   return (
     <div className={shake ? "board-frame board-shake" : "board-frame"}>
       <svg viewBox="14 14 968 1020" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Snakes and ladders board, squares 1 to 100">
-        <Ground cats={look === "ragdoll"} layout={layoutOf(plan)} />
+        <Ground look={look} layout={layoutOf(plan)} />
         {sent && sent.shown > 0 ? <SentSnake {...sent} /> : null}
         {order.map((index) => {
           const player = players[index]!

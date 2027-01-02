@@ -92,7 +92,7 @@ export function drawConfetti(ctx: CanvasRenderingContext2D, spot: Spot, t: numbe
   }
 }
 
-/** About one unit across: leaves and flowers, game pieces, block print stamps, or paws, fish and yarn. */
+/** About one unit across: leaves and flowers, game pieces, block print stamps, paws, fish and yarn, or lightning, iron nuts and shards. */
 function shape(ctx: CanvasRenderingContext2D, look: string, kind: number) {
   const dot = (x: number, y: number, r: number) => {
     ctx.moveTo(x + r, y)
@@ -135,6 +135,19 @@ function shape(ctx: CanvasRenderingContext2D, look: string, kind: number) {
       ctx.strokeStyle = "rgb(255 255 255 / 0.65)"
       ctx.stroke()
     }
+    return
+  }
+  if (look === "doomsday") {
+    if (kind === 0) {
+      for (const [x, y] of [[0.14, -0.8], [-0.42, 0.1], [-0.04, 0.1], [-0.16, 0.8], [0.42, -0.14], [0.04, -0.14], [0.36, -0.8]] as const) ctx.lineTo(x, y)
+    } else if (kind === 1) {
+      for (let i = 0; i < 6; i++) ctx.lineTo(Math.cos(i * 1.0472) * 0.52, Math.sin(i * 1.0472) * 0.52)
+      ctx.closePath()
+      dot(0, 0, 0.22)
+    } else {
+      for (const [x, y] of [[-0.7, 0.1], [0.1, -0.3], [0.7, -0.05], [-0.05, 0.28]] as const) ctx.lineTo(x, y)
+    }
+    ctx.fill("evenodd")
     return
   }
   if (look === "print") {

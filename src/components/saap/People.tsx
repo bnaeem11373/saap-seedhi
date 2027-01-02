@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { House, UserRound, Users, X } from "lucide-react"
 import type { Friend, Friends } from "@/lib/account/friends"
-import { cleanHandle, cleanName, isHandle, type Profile } from "@/lib/account/profile"
+import { cleanHandle, cleanName, isHandle, rankOf, type Profile } from "@/lib/account/profile"
 import type { Account } from "@/lib/account/use-account"
 import { returnAddress } from "@/lib/account/client"
 import { NameFields, NoAccount, type AccountSettings } from "./Account"
@@ -307,10 +307,10 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
           )
         ) : (
           <ol className="card">
-            {board.map((player, index) => {
+            {board.map((player) => {
               const row = (
                 <>
-                  <span className="rank display">{index + 1}</span>
+                  <span className="rank display">{rankOf(board, player.wins)}</span>
                   <Token player={player} />
                   <Who friend={player} note={player.me ? "You" : undefined} />
                   <span className="text-right">
@@ -378,7 +378,10 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
           {open.state === "friend" ? (
             <>
               <HeadToHead me={profile} friend={open} />
-              <Stats player={open} />
+              <div className="flex flex-col gap-2">
+                <h3 className="font-semibold">All games {open.name} has played</h3>
+                <Stats player={open} />
+              </div>
             </>
           ) : null}
           <ReportForm who={open} />

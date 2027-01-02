@@ -13,7 +13,7 @@ import { useFriends } from "@/lib/account/friends"
 import { resultFor } from "@/lib/account/profile"
 import { useAccount } from "@/lib/account/use-account"
 import { useFinishedGame } from "./finished"
-import { firstGuide, guideClosed, HomeGuide, useInstall, type Guide } from "./HomeGuide"
+import { firstGuide, guideClosed, HomeGuide, isInstalled, useInstall, type Guide } from "./HomeGuide"
 import { useLook } from "./look"
 import { clearInvite, invitedRoom } from "./invite"
 import { LeaveButton, SureButton } from "./Leave"
@@ -94,13 +94,21 @@ function useScreenHeight() {
   useLayoutEffect(() => {
     const apply = () => {
       const viewport = window.visualViewport
-      const reported = [window.innerHeight, document.documentElement.clientHeight, viewport?.height ?? window.innerHeight]
+      const root = document.documentElement
+      const app = isInstalled()
+      const reported = [window.innerHeight, viewport?.height ?? window.innerHeight]
+      // An iPhone's home screen app grows by the status bar just after it opens, and only this one stays short.
+      if (!app) reported.push(root.clientHeight)
       const height = Math.round(Math.min(...reported))
       const top = Math.round(viewport?.offsetTop ?? 0)
-      document.documentElement.style.setProperty("--app-h", `${height}px`)
-      document.documentElement.style.setProperty("--app-top", `${top}px`)
+      root.style.setProperty("--app-h", `${height}px`)
+      root.style.setProperty("--app-top", `${top}px`)
       // An open keyboard covers part of the page. The bottom bar gives up its room while someone types.
-      document.documentElement.toggleAttribute("data-keyboard", window.innerHeight - height > 150)
+      root.toggleAttribute("data-keyboard", window.innerHeight - height > 150)
+      const notch = app ? parseFloat(getComputedStyle(root).scrollPaddingTop) || 0 : 0
+      root.toggleAttribute("data-notch", notch > 40)
+      // If it never grows, nothing can be drawn in the strip below, so the strip takes the color of the bottom bar.
+      root.toggleAttribute("data-short", notch > 0 && Math.abs(window.screen.height - window.innerHeight - notch) < 3)
     }
     apply()
     window.visualViewport?.addEventListener("resize", apply)

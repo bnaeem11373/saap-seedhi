@@ -284,6 +284,13 @@ function purr(start: number, seconds: number, gain: number) {
   source.start(audio.currentTime + start)
 }
 
+/** A pipe with its two higher ranks. */
+function organ(note: number, start: number, seconds: number, gain: number) {
+  tone(note, start, seconds, "square", gain * 0.35)
+  tone(note * 2, start, seconds, "triangle", gain)
+  tone(note * 3, start, seconds, "sine", gain * 0.5)
+}
+
 export function playCue(kind: SoundKind, look?: Look) {
   whenOn(() => sound(kind, look))
 }
@@ -294,6 +301,32 @@ function sound(kind: SoundKind, look?: Look) {
     if (kind === "snake") return voice([[0, 480, 700], [0.16, 760, 1500], [0.36, 690, 1300], [0.72, 360, 600]], 0.16)
     if (kind === "ladder") return voice([[0, 420, 900], [0.14, 560, 1300], [0.34, 900, 2000]], 0.13, 0, 27)
     if (kind === "win") purr(0.5, 3.2, 0.5)
+  }
+  if (look === "doomsday") {
+    // Iron on stone, a slow organ, and lightning for a bite.
+    if (kind === "dice") {
+      for (const at of [0, 0.08, 0.17]) {
+        tone(1180 - at * 900, at, 0.06, "triangle", 0.05)
+        tone(1770 - at * 1300, at, 0.05, "square", 0.012)
+      }
+      return
+    }
+    if (kind === "ladder") {
+      ;[392, 466, 587, 784].forEach((note, index) => organ(note, index * 0.1, index === 3 ? 0.5 : 0.16, 0.04))
+      return
+    }
+    if (kind === "snake") {
+      hiss(0, 0.22, 0.1)
+      glide(1400, 320, 0.02, 0.42, "sawtooth", 0.04)
+      organ(311, 0.34, 0.5, 0.04)
+      return
+    }
+    if (kind === "win") {
+      for (const note of [392, 466, 587]) organ(note, 0, 0.42, 0.03)
+      for (const note of [349, 440, 523]) organ(note, 0.44, 0.42, 0.03)
+      for (const note of [392, 494, 587, 784]) organ(note, 0.9, 1.5, 0.03)
+      return
+    }
   }
   if (kind === "dice") {
     tone(420, 0, 0.07, "triangle", 0.06)
