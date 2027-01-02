@@ -8,6 +8,7 @@ These answers match the code and the policy of January 2, 2027. If the app start
 | --- | --- |
 | Privacy policy | https://bnaeem11373.github.io/saap-seedhi/privacy.html |
 | Terms (Apple: license agreement) | https://bnaeem11373.github.io/saap-seedhi/terms.html |
+| Contact email | safarpolis@gmail.com |
 | Support | https://bnaeem11373.github.io/saap-seedhi/support.html |
 | Account deletion (Google) | https://bnaeem11373.github.io/saap-seedhi/support.html#delete |
 | Child safety standards (Google, if asked) | https://bnaeem11373.github.io/saap-seedhi/terms.html#child-safety |
@@ -84,8 +85,7 @@ Paste this, and give the test login in the review form, never here:
 
 ## Still needed before sending it in
 
-- A public contact email. Both stores ask for one, and it should replace the GitHub link in the three pages.
 - Sign in with Apple next to Google, for the iPhone version. Apple asks for it (guideline 4.8) and it needs a developer account.
 - An iPhone and Android build of the app. Apple turns down apps that only open a website (guideline 4.2).
 - Google Play: 12 testers for 14 days if the developer account is new and personal.
-- Somebody who reads new reports every day: table `safety_reports` in Supabase. Set `handled` when done.
+- Somebody who reads new reports every day. They are emailed to the contact address once a day when there are any. Set `handled` in the table `safety_reports` in Supabase when done, and delete the email within 6 months.
