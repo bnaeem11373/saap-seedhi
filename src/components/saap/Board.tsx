@@ -1,27 +1,34 @@
 import { memo } from "react"
 import type { Look } from "@/game/themes"
-import { LINKS, cellSize, ladderDraw, porchPoint, snakeCurve, squareCenter, squareOrigin, type Point, type Seat } from "@/game/rules"
+import { cellSize, ladderDraw, layoutOf, porchPoint, snakeCurve, squareCenter, squareOrigin, type Board as BoardPlan, type Layout, type Point, type Seat } from "@/game/rules"
 import { CatTree, LongCatFaces, LongCats, PIECE_EARS } from "./Cats"
+import { CoinArt } from "./Coin"
+import type { Mover, Sent } from "./motion"
 
-const SEAT_OFFSET: Record<Seat, Point> = {
-  gold: { x: -17, y: -15 },
-  jade: { x: 17, y: -15 },
-  coral: { x: -17, y: 15 },
-  ivory: { x: 17, y: 15 },
-  violet: { x: 0, y: -19 },
-  amber: { x: 0, y: 19 },
-}
+/** Where the pieces stand when a square is shared, by their place in the game. */
+const SHARED: Point[] = [
+  { x: -17, y: -15 },
+  { x: 17, y: -15 },
+  { x: -17, y: 15 },
+  { x: 17, y: 15 },
+  { x: 0, y: -19 },
+  { x: 0, y: 19 },
+]
 
 export type BoardPlayer = {
   name: string
   seat: Seat
   pos: number
+  piece?: string
 }
 
 type Props = {
   players: BoardPlayer[]
   active: number
-  mover: { index: number; point: Point } | null
+  movers: Mover[]
+  sent: Sent | null
+  /** Without one it is the classic board. */
+  plan?: BoardPlan
   shake: boolean
   champion?: boolean
   look: Look
@@ -39,16 +46,29 @@ const DARK_SQUARES = SQUARES.filter((n) => {
   })
   .join("")
 
+/** Land on one of these to get a card. */
+const STAR = "M0-28 7.600-9.500 27-8.500 12 4 17 23 0 12.500-17 23-12 4-27-8.500-7.600-9.500z"
+
 /** Everything that never moves, so a moving piece does not redraw it. */
-const Ground = memo(function Ground({ cats }: { cats: boolean }) {
+const Ground = memo(function Ground({ cats, layout }: { cats: boolean; layout: Layout }) {
+  const { links, stars } = layout
   const goal = squareOrigin(100)
-  const snakes = LINKS.filter((link) => link.kind === "snake")
+  const snakes = links.filter((link) => link.kind === "snake")
   return (
     <>
       <rect x="18" y="18" width="960" height="960" rx="14" fill="var(--b1)" />
       <path d={DARK_SQUARES} fill="var(--b2)" />
       <rect x={goal.x} y={goal.y} width={CELL} height={CELL} fill="var(--b-goal)" />
-      {LINKS.filter((link) => link.kind === "ladder").map((link) => {
+      {stars.map((n) => {
+        const at = squareOrigin(n)
+        return (
+          <g key={n} transform={`translate(${at.x} ${at.y})`}>
+            <rect x="3" y="3" width={CELL - 6} height={CELL - 6} rx="10" fill="var(--star-bg)" />
+            <path d={STAR} transform={`translate(${CELL / 2 + 8} ${CELL / 2 + 9})`} fill="var(--star)" stroke="var(--star-edge)" strokeWidth="3.500" strokeLinejoin="round" />
+          </g>
+        )
+      })}
+      {links.filter((link) => link.kind === "ladder").map((link) => {
         if (cats) return <CatTree key={link.start} link={link} />
         const draw = ladderDraw(link)
         const line = (part: { x1: number; y1: number; x2: number; y2: number }) => `M${part.x1} ${part.y1}L${part.x2} ${part.y2}`
@@ -59,7 +79,7 @@ const Ground = memo(function Ground({ cats }: { cats: boolean }) {
           </g>
         )
       })}
-      {cats ? <LongCats /> : snakes.map((link, index) => {
+      {cats ? <LongCats links={links} /> : snakes.map((link, index) => {
         const { d } = snakeCurve(link)
         const tone = index % 2 ? "b" : "a"
         return (
@@ -84,7 +104,7 @@ const Ground = memo(function Ground({ cats }: { cats: boolean }) {
           )
         })}
       </g>
-      {cats ? <LongCatFaces /> : snakes.map((link, index) => {
+      {cats ? <LongCatFaces links={links} /> : snakes.map((link, index) => {
         const { head, angle } = snakeCurve(link)
         return (
           <g key={link.start} transform={`translate(${head.x} ${head.y}) rotate(${angle})`}>
@@ -102,53 +122,55 @@ const Ground = memo(function Ground({ cats }: { cats: boolean }) {
   )
 })
 
-export function Board({ players, active, mover, shake, champion = false, look }: Props) {
+export function Board({ players, active, movers, sent, plan, shake, champion = false, look }: Props) {
   // Whoever's turn it is goes on top, so a shared square never hides them.
   const order = players.map((_, index) => index).sort((a, b) => Number(a === active) - Number(b === active))
+  const going = (index: number) => movers.find((mover) => mover.index === index)
   return (
     <div className={shake ? "board-frame board-shake" : "board-frame"}>
       <svg viewBox="14 14 968 1020" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Snakes and ladders board, squares 1 to 100">
-        <Ground cats={look === "ragdoll"} />
+        <Ground cats={look === "ragdoll"} layout={layoutOf(plan)} />
+        {sent && sent.shown > 0 ? <SentSnake {...sent} /> : null}
         {order.map((index) => {
           const player = players[index]!
-          const moving = mover?.index === index
-          const base =
-            moving && mover ? mover.point : player.pos === 0 ? porchPoint(index, players.length) : squareCenter(player.pos)
-          const crowd =
-            !moving &&
-            player.pos !== 0 &&
-            players.filter((other, otherIndex) => other.pos === player.pos && mover?.index !== otherIndex).length > 1
-          const point = crowd
-            ? { x: base.x + SEAT_OFFSET[player.seat].x, y: base.y + SEAT_OFFSET[player.seat].y }
-            : base
+          const mover = going(index)
+          const base = mover ? mover.point : player.pos === 0 ? porchPoint(index, players.length) : squareCenter(player.pos)
+          const crowd = !mover && player.pos !== 0 && players.filter((other, at) => other.pos === player.pos && !going(at)).length > 1
+          const shift = SHARED[index % SHARED.length]!
+          const point = crowd ? { x: base.x + shift.x, y: base.y + shift.y } : base
           const on = index === active
           const won = champion && on
-          const porch = player.pos === 0 && !moving
+          const porch = player.pos === 0 && !mover
           const radius = porch ? 18 : crowd ? 23 : 29
           const color = `var(--color-seat-${player.seat})`
           return (
             <g key={`${index}-${player.seat}`} className={won ? "winner-piece" : undefined}>
               {on && !won ? <circle className="piece-glow" cx={point.x} cy={point.y} r={radius + (porch ? 13 : 20)} fill={color} /> : null}
               {on ? <circle cx={point.x} cy={point.y} r={radius + 9} fill="none" stroke={color} strokeWidth="5" /> : null}
-              {look === "ragdoll" ? (
-                <path d={PIECE_EARS} transform={`translate(${point.x} ${point.y}) scale(${radius / 29})`} fill={color} stroke="var(--b1)" strokeWidth="5" strokeLinejoin="round" />
-              ) : null}
-              <circle cx={point.x} cy={point.y} r={radius} fill={color} stroke="var(--b1)" strokeWidth="5" />
-              <text
-                x={point.x}
-                y={point.y + radius * 0.35}
-                textAnchor="middle"
-                fill={`var(--seat-ink-${player.seat}, var(--seat-ink))`}
-                fontFamily="var(--font-sans)"
-                fontSize={radius}
-                fontWeight="700"
-              >
-                {player.name.trim().charAt(0).toUpperCase() || "?"}
-              </text>
+              <g transform={`translate(${point.x} ${point.y}) scale(${radius / 29})`}>
+                {look === "ragdoll" ? <path d={PIECE_EARS} fill={color} stroke="var(--b1)" strokeWidth="5" strokeLinejoin="round" /> : null}
+                <CoinArt seat={player.seat} name={player.name} piece={player.piece} />
+              </g>
             </g>
           )
         })}
       </svg>
     </div>
+  )
+}
+
+/** Comes out of the square where its victim stands and grows to where it lets go. */
+function SentSnake({ link, shown }: Sent) {
+  const { d, head, angle } = snakeCurve(link)
+  return (
+    <g fill="none" strokeLinecap="round">
+      <path d={d} pathLength="1" stroke="var(--b1)" strokeWidth="27" strokeDasharray={`${shown} 2`} />
+      <path d={d} pathLength="1" stroke="var(--sent)" strokeWidth="19" strokeDasharray={`${shown} 2`} />
+      <g transform={`translate(${head.x} ${head.y}) rotate(${angle}) scale(${0.5 + shown * 0.9})`}>
+        <ellipse cx="-2" cy="0" rx="21" ry="15" fill="var(--sent)" stroke="var(--b1)" strokeWidth="3" />
+        <circle cx="-8" cy="-7" r="3.600" fill="var(--b1)" />
+        <circle cx="-8" cy="7" r="3.600" fill="var(--b1)" />
+      </g>
+    </g>
   )
 }

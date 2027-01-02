@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from "react"
+import { readPiece } from "@/game/pieces"
 import type { Seat } from "@/game/rules"
+import { Figure } from "./Coin"
 import { HOME, WAVE_END, boardSpot, drawConfetti, drawWave, lastPiece, makeConfetti } from "./win-motion"
 
 /** The parts of a name that pop up one by one. Only Latin letters may be split: Urdu or Hindi ones join up. */
@@ -8,8 +10,9 @@ function parts(name: string) {
 }
 
 /** The piece they played with, crowned, over a ribbon with their name. */
-export function WinPop({ seat, name }: { seat: Seat; name: string }) {
-  const initial = name.trim().charAt(0).toUpperCase() || "?"
+export function WinPop({ seat, name, piece }: { seat: Seat; name: string; piece?: string }) {
+  const { style, finish } = readPiece(piece)
+  const initial = style === "letter" ? name.trim().charAt(0).toUpperCase() || "?" : <Figure style={style} color="var(--win)" ink="var(--win-ink)" />
   const words = useRef<HTMLParagraphElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLCanvasElement>(null)
@@ -75,7 +78,7 @@ export function WinPop({ seat, name }: { seat: Seat; name: string }) {
       <div className="win-veil" />
       <div className="win-rays" />
       <div className="win-fly" aria-hidden="true">
-        <div className="win-coin">
+        <div className="win-coin" data-finish={finish}>
           <svg className="win-ears" viewBox="-50 -50 100 100">
             <path d="M-46-10-45-56Q-44-62-38-60L-8-44zM46-10 45-56Q44-62 38-60L8-44z" fill="var(--win)" />
             <path d="M-39-24-38-50-22-43zM39-24 38-50 22-43z" fill="var(--cat-nose)" />

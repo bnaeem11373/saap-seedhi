@@ -1,7 +1,10 @@
 import { capName } from "./names.ts"
 import { cleanWords } from "./words.ts"
 import { SEATS, type Seat } from "./rules.ts"
-import { reducer, type GameState, type Phase, type Player } from "./machine.ts"
+import { toCard, type Card } from "./cards.ts"
+import { makeBoard, readBoard } from "./board.ts"
+import { makesSound, reducer, type GameMode, type GameState, type Phase, type Player, type SoundKind } from "./machine.ts"
+import { cleanPiece } from "./pieces.ts"
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -14,14 +17,18 @@ export function normalizeCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4)
 }
 
-export function playersFromPeers(
-  self: { id: string; name: string; seat?: string },
-  peers: { id: string; name: string; seat?: string }[],
-): Player[] {
-  const all = [self, ...peers.filter((peer) => peer.id !== self.id)]
-  all.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+export type Someone = { id: string; name: string; seat?: string; piece?: string }
+
+/** Everyone in the order they came, the host first. Guests know their own place from the host's list. */
+export function inOrder(self: Someone, others: Someone[], place: number): Someone[] {
+  const at = place < 0 ? others.length : Math.min(place, others.length)
+  return [...others.slice(0, at), self, ...others.slice(at)]
+}
+
+/** No two players share a color. Whoever came first keeps the one they want, and the next one gets a free color. */
+export function playersFrom(everyone: Someone[]): Player[] {
   const used = new Set<Seat>()
-  return all.slice(0, 6).map((peer) => {
+  return everyone.slice(0, 6).map((peer) => {
     const wanted = SEATS.find((seat) => seat === peer.seat && !used.has(seat))
     const seat = wanted ?? SEATS.find((seat) => !used.has(seat)) ?? "gold"
     used.add(seat)
@@ -30,6 +37,7 @@ export function playersFromPeers(
       name: cleanWords(capName(peer.name)) || "Player",
       kind: "human" as const,
       seat,
+      piece: cleanPiece(peer.piece),
       pos: 0,
     }
   })
@@ -54,7 +62,7 @@ export function isMyTurn(state: GameState, selfId: string): boolean {
   return Boolean(player && player.kind === "human" && player.id === selfId)
 }
 
-export type SoundCue = { id: number; kind: "dice" | "snake" | "ladder" | "win" | "bust" }
+export type SoundCue = { id: number; kind: SoundKind }
 
 export const REACTIONS = ["😂", "😱", "🐍", "👏", "🎉", "😡"] as const
 export type Reaction = (typeof REACTIONS)[number]
@@ -62,11 +70,15 @@ export type Reaction = (typeof REACTIONS)[number]
 export type Wire =
   /** turn is the chance to roll this tap was for, so a late one can't use up the next. */
   | { t: "roll"; turn?: string }
+  /** A guest plays a power card. target is the place in the list of players. */
+  | { t: "play"; turn: string; card: Card; target?: number }
+  /** What the host has picked while everyone waits for the start. */
+  | { t: "lobby"; mode: GameMode }
   /** A guest who just opened the page asks for the game as it stands. */
   | { t: "catchup" }
   | { t: "react"; id: string; by: string; emoji: Reaction }
   | { t: "state"; seq: number; state: GameState }
-  | { t: "motion"; seq: number; players: Player[]; phase: Phase; banner: string; cue?: SoundCue | null; roll?: { id: number; value: number } }
+  | { t: "motion"; seq: number; players: Player[]; phase: Phase; banner: string; cue?: SoundCue | null; roll?: { id: number; value: number }; seed?: number }
 
 export function parseWire(data: unknown): Wire | null {
   if (!data || typeof data !== "object") return null
@@ -83,15 +95,25 @@ export function parseWire(data: unknown): Wire | null {
     id?: unknown
     by?: unknown
     emoji?: unknown
+    card?: unknown
+    target?: unknown
+    mode?: unknown
+    seed?: unknown
   }
   if (msg.t === "roll") return typeof msg.turn === "string" ? { t: "roll", turn: msg.turn } : { t: "roll" }
   if (msg.t === "catchup") return { t: "catchup" }
+  if (msg.t === "lobby") return { t: "lobby", mode: msg.mode === "reloaded" ? "reloaded" : "classic" }
+  if (msg.t === "play") {
+    const card = toCard(msg.card)
+    return card && typeof msg.turn === "string" ? { t: "play", turn: msg.turn, card, target: typeof msg.target === "number" ? msg.target : undefined } : null
+  }
   if (msg.t === "react") {
     const emoji = REACTIONS.find((item) => item === msg.emoji)
     return emoji && typeof msg.id === "string" && typeof msg.by === "string" ? { t: "react", id: msg.id, by: msg.by, emoji } : null
   }
   if (msg.t === "state" && typeof msg.seq === "number" && msg.state && Array.isArray(msg.state.players)) {
-    return { t: "state", seq: msg.seq, state: msg.state }
+    const board = readBoard(msg.state.board)
+    return { t: "state", seq: msg.seq, state: board ? { ...msg.state, board } : { ...msg.state, board: undefined } }
   }
   if (
     msg.t === "motion" &&
@@ -109,6 +131,7 @@ export function parseWire(data: unknown): Wire | null {
       banner: msg.banner,
       cue: soundCue(msg.cue),
       roll: diceRoll(msg.roll),
+      seed: typeof msg.seed === "number" ? msg.seed : undefined,
     }
   }
   return null
@@ -119,20 +142,25 @@ function diceRoll(roll: { id?: unknown; value?: unknown } | null | undefined) {
   return roll.value >= 1 && roll.value <= 6 ? { id: roll.id, value: roll.value } : undefined
 }
 
-const SOUND_KINDS = new Set(["dice", "snake", "ladder", "win", "bust"])
-
 function soundCue(cue: SoundCue | null | undefined): SoundCue | null {
-  if (!cue || typeof cue.id !== "number" || !SOUND_KINDS.has(cue.kind)) return null
+  if (!cue || typeof cue.id !== "number" || !makesSound(cue.kind)) return null
   return { id: cue.id, kind: cue.kind }
 }
 
 export function applyNet(state: GameState, seen: number, msg: Wire): { state: GameState; seen: number } | null {
-  if (msg.t === "roll" || msg.t === "react" || msg.t === "catchup" || msg.seq <= seen) return null
+  if ((msg.t !== "state" && msg.t !== "motion") || msg.seq <= seen) return null
   if (msg.t === "motion") {
     if (phaseBehind(state.phase, msg.phase)) return null
     return {
       seen: msg.seq,
-      state: { ...state, players: msg.players, phase: msg.phase, banner: msg.banner },
+      state: {
+        ...state,
+        players: msg.players,
+        phase: msg.phase,
+        banner: msg.banner,
+        // The message with the new board got lost. The same number makes the same board here.
+        ...(msg.seed === state.seed ? {} : { seed: msg.seed, board: msg.seed === undefined ? undefined : makeBoard(msg.seed) }),
+      },
     }
   }
   return { seen: msg.seq, state: msg.state }
@@ -157,12 +185,15 @@ function phaseBehind(local: Phase, incoming: Phase): boolean {
       incoming.t + 0.03 < local.t
     )
   }
+  if (local.type === "card" && incoming.type === "card") {
+    return incoming.who === local.who && incoming.card === local.card && incoming.why === local.why && incoming.t + 0.03 < local.t
+  }
   return false
 }
 
 /** Host and guest end on the same squares when the guest applies the host's commits. */
 export function playSameRoll(value: number): { host: GameState; guest: GameState } {
-  const players = playersFromPeers({ id: "a", name: "Ada" }, [{ id: "b", name: "Bo" }])
+  const players = playersFrom([{ id: "a", name: "Ada" }, { id: "b", name: "Bo" }])
   let host = reducer(reducer({ ...blank(), players }, { type: "start", players, exact: true }), {
     type: "roll",
     value,

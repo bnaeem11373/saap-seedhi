@@ -5,8 +5,13 @@ import { cleanHandle, cleanName, isHandle, readProfile, resultFor, seatFirst } f
 
 describe("account profile", () => {
   it("falls back to safe values for anything unexpected in the saved row", () => {
-    const profile = readProfile({ name: "  ", seat: "pink", theme: "disco", games: null })
-    assert.deepEqual(profile, { name: "Player", handle: null, seat: "gold", theme: "garden-auto", sound: true, exact: true, games: 0, wins: 0 })
+    const profile = readProfile({ name: "  ", seat: "plaid", piece: "spaceship.gold", theme: "disco", games: null })
+    assert.deepEqual(profile, { name: "Player", handle: null, seat: "gold", piece: "letter", theme: "garden-auto", sound: true, exact: true, games: 0, wins: 0 })
+  })
+
+  it("shows a rim only once the wins for it are there", () => {
+    assert.equal(readProfile({ piece: "camel.gold", wins: 15 }).piece, "camel.gold")
+    assert.equal(readProfile({ piece: "camel.gold", wins: 14 }).piece, "camel")
   })
 
   it("never leaves a trailing space when a long name is cut", () => {

@@ -1,5 +1,6 @@
 import { counts, type GameState, type Player } from "../../game/machine.ts"
 import { capName } from "../../game/names.ts"
+import { earned } from "../../game/pieces.ts"
 import { SEATS, type Seat } from "../../game/rules.ts"
 import { isBad, cleanWords } from "../../game/words.ts"
 import { toTheme, type ThemeId } from "../../game/themes.ts"
@@ -9,6 +10,8 @@ export type Profile = {
   /** The username friends add. Null for accounts made before friends existed. */
   handle: string | null
   seat: Seat
+  /** What their piece looks like, such as "camel.gold". */
+  piece: string
   theme: ThemeId
   sound: boolean
   exact: boolean
@@ -16,9 +19,9 @@ export type Profile = {
   wins: number
 }
 
-export type ProfileEdit = Partial<Pick<Profile, "name" | "handle" | "seat" | "theme" | "sound" | "exact">>
+export type ProfileEdit = Partial<Pick<Profile, "name" | "handle" | "seat" | "piece" | "theme" | "sound" | "exact">>
 
-export const PROFILE_COLUMNS = "name, handle, seat, theme, sound, exact, games, wins"
+export const PROFILE_COLUMNS = "name, handle, seat, piece, theme, sound, exact, games, wins"
 
 export function cleanName(raw: string): string {
   return capName(raw)
@@ -43,6 +46,7 @@ export function readProfile(row: Record<string, unknown>): Profile {
     name: cleanName(String(row.name ?? "")) || "Player",
     handle: typeof row.handle === "string" ? row.handle : null,
     seat: SEATS.find((seat) => seat === row.seat) ?? "gold",
+    piece: earned(row.piece, Number(row.wins) || 0),
     theme: toTheme(row.theme),
     sound: row.sound !== false,
     exact: row.exact !== false,
@@ -52,10 +56,10 @@ export function readProfile(row: Record<string, unknown>): Profile {
 }
 
 /** Put the account holder in the first row. Whoever had their color takes the one it frees up. */
-export function seatFirst(rows: Player[], me: { name: string; seat: Seat }): Player[] {
+export function seatFirst(rows: Player[], me: { name: string; seat: Seat; piece?: string }): Player[] {
   const freed = rows[0]?.seat
   return rows.map((row, index) => {
-    if (index === 0) return { ...row, name: me.name, seat: me.seat, kind: "human" as const }
+    if (index === 0) return { ...row, name: me.name, seat: me.seat, piece: me.piece, kind: "human" as const }
     return freed && row.seat === me.seat ? { ...row, seat: freed } : row
   })
 }

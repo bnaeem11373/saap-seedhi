@@ -1,27 +1,32 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react"
 import { ChevronLeft, Ellipsis, Mic, MicOff, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
+import { newSeed } from "@/game/board"
 import { buzz } from "@/game/buzz"
+import { botCard, canPlay, drawCard, type Card } from "@/game/cards"
 import { fairInt, rollDie } from "@/game/die"
 import { NAME_MAX, capName } from "@/game/names"
-import { initialState, lastRoll, reducer, turnKey, type GameState, type Phase, type Player } from "@/game/machine"
+import { initialState, isMoving, lastRoll, makesSound, modeOf, reducer, turnKey, type GameMode, type GameState, type Player } from "@/game/machine"
 import {
   applyNet,
   hideNames,
+  inOrder,
   isMyTurn,
   makeCode,
   normalizeCode,
   parseWire,
-  playersFromPeers,
+  playersFrom,
   type Reaction,
   type SoundCue,
   type Wire,
 } from "@/game/online"
+import { earned } from "@/game/pieces"
 import type { Seat } from "@/game/rules"
 import { hostPeerId } from "@/lib/multiplayer/peer-room"
 import { useP2PRoom } from "@/lib/multiplayer/use-p2p-room"
 import { splitTheme, type ThemeId } from "@/game/themes"
-import { resultFor } from "@/lib/account/profile"
+import { resultFor, type Profile } from "@/lib/account/profile"
+import { rememberDress, rememberedDress } from "./dress"
 import { useFinishedGame } from "./finished"
 import { inviteAddress } from "./invite"
 import { FitText } from "./fit"
@@ -29,7 +34,9 @@ import { LeaveButton } from "./Leave"
 import { rememberedName, rememberName } from "./name"
 import { LookRow } from "./LookPicker"
 import { ReactButton, useReactions } from "./Reactions"
-import { ColorDot } from "./Setup"
+import { Coin } from "./Coin"
+import { ModePicker } from "./ModePicker"
+import { PieceButton, type Dress } from "./PiecePicker"
 import { AgreeLine, PlayerSheet } from "./Safety"
 import { ShareButton } from "./ShareButton"
 import { Table } from "./Table"
@@ -140,19 +147,7 @@ export function OnlineEntry({
   )
 }
 
-export function OnlineMatch({
-  code,
-  name,
-  host,
-  theme,
-  onTheme,
-  sound,
-  onSound,
-  favorite,
-  onResult,
-  onPlay,
-  onLeave,
-}: {
+type MatchProps = {
   code: string
   name: string
   host: boolean
@@ -160,43 +155,31 @@ export function OnlineMatch({
   onTheme: (theme: ThemeId) => void
   sound: boolean
   onSound: () => void
-  favorite?: Seat
-  onResult?: (won: boolean) => void
+  me: Profile | null
+  /** Wins of this player so far, from the account or this phone. */
+  wins: number
+  /** The kind of game this phone hosts. */
+  kind: GameMode
+  onKind: (kind: GameMode) => void
+  /** Keeps a signed-in player's new piece in their account. */
+  onPiece: (piece: string) => void
+  onResult: (won: boolean) => void
   /** Tells the account about this game: first that it began, then how it ended. */
   onPlay?: (game: string, won?: boolean) => void
   onLeave: () => void
-}) {
-  return <Match key={`${code}:${name}:${host}`} code={code} name={name} host={host} theme={theme} onTheme={onTheme} sound={sound} onSound={onSound} favorite={favorite} onResult={onResult} onPlay={onPlay} onLeave={onLeave} />
 }
 
-function Match({
-  code,
-  name,
-  host,
-  theme,
-  onTheme,
-  sound,
-  onSound,
-  favorite,
-  onResult,
-  onPlay,
-  onLeave,
-}: {
-  code: string
-  name: string
-  host: boolean
-  theme: ThemeId
-  onTheme: (theme: ThemeId) => void
-  sound: boolean
-  onSound: () => void
-  favorite?: Seat
-  onResult?: (won: boolean) => void
-  /** Tells the account about this game: first that it began, then how it ended. */
-  onPlay?: (game: string, won?: boolean) => void
-  onLeave: () => void
-}) {
+export function OnlineMatch(props: MatchProps) {
+  return <Match key={`${props.code}:${props.name}:${props.host}`} {...props} />
+}
+
+function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kind, onKind, onPiece, onResult, onPlay, onLeave }: MatchProps) {
   const net = useP2PRoom({ room: code, name, host })
-  const [claim, setClaim] = useState<Seat | null>(null)
+  const [dress, setDress] = useState<Partial<Dress>>(() => (me ? { seat: me.seat, piece: me.piece } : rememberedDress()))
+  const dressedRef = useRef(false)
+  /** What the host picked, on a guest's phone. */
+  const [hosted, setHosted] = useState<GameMode>("classic")
+  const [tally, setTally] = useState({ cue: 0, wins: 0 })
   const [about, setAbout] = useState<string | null>(null)
   const [state, dispatch] = useReducer(reducer, undefined, initialState)
   const [shake, setShake] = useState(false)
@@ -209,22 +192,23 @@ function Match({
   const joinedRef = useRef(false)
   const lookRef = useRef(splitTheme(theme).look)
   const [netRoll, setNetRoll] = useState({ id: 0, value: 1 })
-  const [asked, setAsked] = useState<string | null>(null)
+  const [asked, setAsked] = useState<{ turn: string; card?: boolean } | null>(null)
   const reactions = useReactions()
   const reactedRef = useRef(0)
   const syncedRef = useRef(new Set<string>())
   const starterRef = useRef(0)
-  // Start with the account's favorite color until they pick another one in the lobby.
+  // An account can take a moment to load. Its piece is used unless another one was picked here by then.
   useEffect(() => {
-    if (!favorite || claim) return
-    setClaim(favorite)
-    net.setSeat(favorite)
-  }, [favorite])
+    if (me && !dressedRef.current) setDress({ seat: me.seat, piece: me.piece })
+  }, [me?.seat, me?.piece])
+  const piece = earned(dress.piece, wins)
+  useEffect(() => net.setDress({ seat: dress.seat, piece }), [net.setDress, dress.seat, piece])
 
   useFinishedGame(state, (finished) => {
     const won = resultFor(finished, (player) => player.id === net.selfId)
     if (won === null) return
-    onResult?.(won)
+    onResult(won)
+    if (won) setTally({ cue: finished.cues.at(-1)?.id ?? 0, wins: wins + 1 })
     if (finished.game) onPlay?.(finished.game, won)
   })
   const playing = state.phase.type !== "setup" && state.players.some((player) => player.id === net.selfId && player.kind === "human") ? state.game : undefined
@@ -240,10 +224,9 @@ function Match({
   const hear = (cue: { id: number; kind: string }) => {
     if (heardRef.current.has(cue.id)) return
     heardRef.current.add(cue.id)
-    if (soundRef.current && (cue.kind === "dice" || cue.kind === "snake" || cue.kind === "ladder" || cue.kind === "win" || cue.kind === "bust")) {
-      playCue(cue.kind, lookRef.current)
-    }
+    if (soundRef.current && makesSound(cue.kind)) playCue(cue.kind, lookRef.current)
     if (cue.kind === "snake" || cue.kind === "win") buzz(cue.kind)
+    if (cue.kind === "sent") buzz("snake")
   }
 
   const animating = isMoving(state.phase)
@@ -269,14 +252,7 @@ function Match({
   useEffect(() => {
     if (!host) return
     const current = stateRef.current
-    if (
-      current.phase.type === "setup" ||
-      current.phase.type === "rolling" ||
-      current.phase.type === "walking" ||
-      current.phase.type === "riding"
-    ) {
-      return
-    }
+    if (current.phase.type === "setup" || isMoving(current.phase)) return
     seqRef.current += 1
     net.send({ t: "state", seq: seqRef.current, state: current } satisfies Wire)
   }, [host, commitKey, net.send])
@@ -296,6 +272,7 @@ function Match({
         banner: current.banner,
         cue: audibleCue(current),
         roll: lastRoll(current),
+        seed: current.seed,
       } satisfies Wire)
     }
     sendMotion()
@@ -331,6 +308,14 @@ function Match({
           seqRef.current += 1
           net.send({ t: "state", seq: seqRef.current, state: stateRef.current } satisfies Wire, from)
         }
+        if (msg.t === "play") {
+          const now = stateRef.current
+          const player = now.players[now.current]
+          if (msg.turn === turnKey(now) && player?.id === from && player.kind === "human" && canPlay(now)) {
+            dispatch({ type: "play", card: msg.card, target: msg.target })
+          }
+          return
+        }
         if (msg.t !== "roll" || (msg.turn !== undefined && msg.turn !== turnKey(stateRef.current))) return
         const current = stateRef.current
         const player = current.players[current.current]
@@ -340,7 +325,11 @@ function Match({
         return
       }
       // A message that took a slower road can arrive after newer ones. Using it would spin the die again.
-      if (msg.t === "roll" || msg.t === "catchup" || msg.seq <= seenRef.current) return
+      if (msg.t === "lobby") {
+        setHosted(msg.mode)
+        return
+      }
+      if ((msg.t !== "state" && msg.t !== "motion") || msg.seq <= seenRef.current) return
       const rolled = msg.t === "state" ? lastRoll(msg.state) : msg.roll
       if (rolled) setNetRoll((prev) => (prev.id === rolled.id && prev.value === rolled.value ? prev : rolled))
       if (msg.t === "state" && lastRoll(msg.state).id === 0) heardRef.current.clear()
@@ -391,7 +380,8 @@ function Match({
   useEffect(() => {
     if (!host || state.phase.type !== "turn" || current?.kind !== "house") return
     const timer = window.setTimeout(() => {
-      dispatch({ type: "roll", value: rollDie() })
+      const card = botCard(state)
+      dispatch(card ? { type: "play", ...card } : { type: "roll", value: rollDie() })
     }, 700)
     return () => window.clearTimeout(timer)
   }, [host, state.phase, state.current, current?.kind])
@@ -423,9 +413,33 @@ function Match({
   const lobby = state.phase.type === "setup"
   const mine = isMyTurn(state, net.selfId)
   const connected = net.peers.filter((peer) => peer.connectionState === "connected")
-  const others = net.peers.map((peer) => ({ id: peer.id, name: peer.name, seat: peer.seat }))
-  const self = { id: net.selfId, name, seat: claim ?? undefined }
-  const roster = net.full && others[0] ? playersFromPeers(others[0], others.slice(1)) : playersFromPeers(self, others)
+  const others = net.peers.map((peer) => ({ id: peer.id, name: peer.name, seat: peer.seat, piece: peer.piece }))
+  const self = { id: net.selfId, name, seat: dress.seat, piece }
+  const roster = playersFrom(net.full ? others : inOrder(self, others, net.place))
+  const given = roster.find((player) => player.id === net.selfId)?.seat
+  // Keeps the color this phone was given, so it doesn't jump to another one when somebody ahead picks a new one.
+  const settled = lobby && net.joined && net.place >= 0 && !net.full
+  useEffect(() => {
+    if (!settled || !given || given === dress.seat) return
+    const timer = window.setTimeout(() => setDress((now) => ({ ...now, seat: given })), 600)
+    return () => window.clearTimeout(timer)
+  }, [settled, given, dress.seat])
+
+  // Guests see which game the host has picked, also those who come in later.
+  const room = connected.map((peer) => peer.id).join()
+  useEffect(() => {
+    if (host && lobby && room) net.send({ t: "lobby", mode: kind } satisfies Wire)
+  }, [host, lobby, room, kind, net.send])
+  /** A phone that still has the page open from before Reloaded can't show its boards. It sends no piece. */
+  const old = connected.find((peer) => peer.piece === undefined)
+  // Everyone is without one for a moment after they connect.
+  const [stale, setStale] = useState(false)
+  useEffect(() => {
+    setStale(false)
+    if (!old) return
+    const timer = window.setTimeout(() => setStale(true), 4000)
+    return () => window.clearTimeout(timer)
+  }, [old?.id])
 
   useEffect(() => {
     if (!host || state.phase.type !== "turn") return
@@ -435,7 +449,9 @@ function Match({
     if (arrived.length === 0 || state.players.length + arrived.length > 6) return
     const players = roster.slice(0, 6).map((player) => {
       const existing = state.players.find((seat) => seat.id === player.id)
-      return existing ? { ...existing, name: player.name, seat: player.seat } : { ...player, kind: "human" as const, pos: 0 }
+      if (existing) return { ...existing, name: player.name, seat: player.seat, piece: player.piece }
+      const cards = state.seed === undefined ? undefined : [drawCard(state.seed, -1 - state.players.length)]
+      return { ...player, kind: "human" as const, pos: 0, cards }
     })
     const current = Math.min(state.current, Math.max(0, players.length - 1))
     dispatch({
@@ -468,14 +484,25 @@ function Match({
   useEffect(() => {
     if (!turn) setAsked(null)
   }, [turn])
-  const asking = asked !== null && asked === turn
+  const asking = asked !== null && asked.turn === turn
 
   const start = () => {
     if (!host || roster.length < 2) return
     const players: Player[] = roster.map((player) => ({ ...player, kind: "human", pos: 0 }))
     const first = fairInt(players.length)
     starterRef.current = first
-    dispatch({ type: "start", players, exact: true, first, game: gameNumber() })
+    dispatch({ type: "start", players, exact: true, first, game: gameNumber(), mode: kind, seed: newSeed() })
+  }
+
+  const play = (card: Card, target?: number) => {
+    unlockAudio()
+    if (host) {
+      if (mine) dispatch({ type: "play", card, target })
+      return
+    }
+    if (!mine || !turn || asking) return
+    setAsked({ turn, card: true })
+    net.send({ t: "play", turn, card, target } satisfies Wire)
   }
 
   const roll = () => {
@@ -486,7 +513,7 @@ function Match({
       return
     }
     if (!mine || !turn || asking) return
-    setAsked(turn)
+    setAsked({ turn })
     net.send({ t: "roll", turn } satisfies Wire)
   }
 
@@ -552,7 +579,8 @@ function Match({
   }
 
   if (lobby) {
-    const taken = (seat: Seat) => roster.some((player) => player.id !== net.selfId && player.seat === seat)
+    const myPlace = roster.findIndex((player) => player.id === net.selfId)
+    const taken = (seat: Seat) => roster.slice(0, Math.max(0, myPlace)).some((player) => player.seat === seat)
     return (
       <main className="shell">
         <div className="screen screen-plain">
@@ -596,17 +624,22 @@ function Match({
                 return (
                   <li key={player.id} className="player-row">
                     {here ? (
-                      <ColorDot
+                      <PieceButton
                         seat={player.seat}
+                        piece={piece}
+                        name={player.name}
+                        wins={wins}
                         taken={taken}
-                        onPick={(seat) => {
-                          setClaim(seat)
-                          net.setSeat(seat)
+                        onPick={(change) => {
+                          dressedRef.current = true
+                          setDress((now) => ({ ...now, ...change }))
+                          rememberDress(change)
+                          if (change.piece) onPiece(change.piece)
                         }}
                       />
                     ) : (
-                      <span className="color-btn">
-                        <span style={{ background: `var(--color-seat-${player.seat})` }} />
+                      <span className="coin-btn">
+                        <Coin seat={player.seat} name={nameFor(id, player.name)} piece={player.piece} />
                       </span>
                     )}
                     <FitText text={nameFor(id, player.name)} className="flex-1 font-semibold" />
@@ -616,13 +649,19 @@ function Match({
                 )
               })}
             </ul>
+            <ModePicker value={host ? kind : hosted} onChange={host ? onKind : undefined} />
             <div className="card">
               <LookRow value={theme} onChange={onTheme} />
             </div>
           </div>
           <div className="screen-foot">
+            {host && old && stale && kind === "reloaded" ? (
+              <p className="pb-2 text-center text-sm" role="status">
+                {nameFor(old.id, old.name)} has an older version open. Ask them to refresh the page, or play Classic.
+              </p>
+            ) : null}
             {host ? (
-              <button type="button" className="btn" disabled={connected.length < 1} onClick={start}>
+              <button type="button" className="btn" disabled={connected.length < 1 || (kind === "reloaded" && old !== undefined)} onClick={start}>
                 {connected.length < 1 ? "Waiting for players" : `Start game with ${roster.length}`}
               </button>
             ) : (
@@ -635,11 +674,14 @@ function Match({
     )
   }
 
-  const rematch = () => {
+  const again = (next: GameMode) => {
     const first = (starterRef.current + 1) % Math.max(1, state.players.length)
     starterRef.current = first
-    dispatch({ type: "rematch", first, game: gameNumber() })
+    onKind(next)
+    dispatch({ type: "rematch", first, game: gameNumber(), mode: next, seed: newSeed() })
   }
+  const otherKind: GameMode = modeOf(state) === "classic" ? "reloaded" : "classic"
+  const seat = state.players.findIndex((player) => player.id === net.selfId)
 
   return (
     <>
@@ -652,14 +694,17 @@ function Match({
       action={
         state.phase.type === "won"
           ? host
-            ? { label: "Rematch", onClick: rematch }
+            ? { label: "Rematch", onClick: () => again(modeOf(state)) }
             : { label: "Waiting for host" }
           : animating || asking
-            ? { label: state.phase.type === "rolling" || asking ? "Rolling" : "Moving" }
+            ? { label: asking && asked.card ? "Playing" : state.phase.type === "rolling" || asking ? "Rolling" : "Moving" }
             : mine
               ? { label: secondsLeft ? `Tap to roll · ${secondsLeft}` : "Tap to roll", roll: true, onClick: roll }
               : { label: secondsLeft ? `Rolls in ${secondsLeft}` : "Waiting" }
       }
+      also={host && !(otherKind === "reloaded" && old) ? { label: otherKind === "reloaded" ? "Play Reloaded" : "Play Classic", onClick: () => again(otherKind) } : undefined}
+      hand={seat < 0 ? undefined : { who: seat, live: mine && !asking, onPlay: play }}
+      winnerWins={tally.cue === state.cues.at(-1)?.id ? tally.wins : undefined}
       left={
         <>
           <LeaveButton onLeave={onLeave} />
@@ -728,16 +773,10 @@ function MicButton({ on, toggle }: { on: boolean; toggle: () => void }) {
   )
 }
 
-function isMoving(phase: Phase) {
-  return phase.type === "rolling" || phase.type === "walking" || phase.type === "riding"
-}
-
 function audibleCue(state: GameState): SoundCue | null {
   for (let i = state.cues.length - 1; i >= 0; i--) {
     const cue = state.cues[i]
-    if (cue.kind === "dice" || cue.kind === "snake" || cue.kind === "ladder" || cue.kind === "win" || cue.kind === "bust") {
-      return { id: cue.id, kind: cue.kind }
-    }
+    if (makesSound(cue.kind)) return { id: cue.id, kind: cue.kind }
   }
   return null
 }

@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
 import { House, UserRound, Users, X } from "lucide-react"
-import type { Seat } from "@/game/rules"
 import type { Friend, Friends } from "@/lib/account/friends"
 import { cleanHandle, cleanName, isHandle, type Profile } from "@/lib/account/profile"
 import type { Account } from "@/lib/account/use-account"
@@ -9,7 +8,7 @@ import { NameFields, NoAccount, type AccountSettings } from "./Account"
 import { SureButton } from "./Leave"
 import { LegalLinks, ReportForm } from "./Safety"
 import { Sheet } from "./LookPicker"
-import { Token } from "./Setup"
+import { Token } from "./Coin"
 import { ShareButton } from "./ShareButton"
 
 export type Page = "home" | "friends" | "profile"
@@ -144,7 +143,7 @@ function MyProfile({ account, profile }: { account: Account; profile: Profile })
 function EditProfile({ account, profile, onDone }: { account: Account; profile: Profile; onDone: () => void }) {
   const [name, setName] = useState(profile.name)
   const [handle, setHandle] = useState(profile.handle ?? cleanHandle(profile.name))
-  const [seat, setSeat] = useState<Seat>(profile.seat)
+  const [dress, setDress] = useState({ seat: profile.seat, piece: profile.piece })
   const [busy, setBusy] = useState(false)
   return (
     <form
@@ -152,13 +151,13 @@ function EditProfile({ account, profile, onDone }: { account: Account; profile: 
       onSubmit={async (event) => {
         event.preventDefault()
         setBusy(true)
-        const saved = await account.save({ name, handle, seat })
+        const saved = await account.save({ name, handle, ...dress })
         setBusy(false)
         if (saved) onDone()
       }}
     >
       {profile.handle === null ? <p>Pick a username so friends can find you.</p> : null}
-      <NameFields name={name} handle={handle} seat={seat} onName={setName} onHandle={setHandle} onSeat={setSeat} />
+      <NameFields name={name} handle={handle} dress={dress} wins={profile.wins} onName={setName} onHandle={setHandle} onDress={(change) => setDress({ ...dress, ...change })} />
       <div className={profile.handle === null ? undefined : "grid grid-cols-2 gap-2.5"}>
         {profile.handle === null ? null : (
           <button type="button" className="btn btn-soft" disabled={busy} onClick={onDone}>

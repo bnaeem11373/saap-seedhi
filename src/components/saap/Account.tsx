@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { NAME_MAX } from "@/game/names"
-import type { Seat } from "@/game/rules"
+import { earned } from "@/game/pieces"
 import type { ThemeId } from "@/game/themes"
 import type { Account } from "@/lib/account/use-account"
 import { cleanHandle, cleanName, isHandle } from "@/lib/account/profile"
+import { rememberedDress } from "./dress"
 import { rememberedName } from "./name"
 import { AgreeLine } from "./Safety"
-import { SeatDots } from "./Setup"
+import { PieceRow, type Dress } from "./PiecePicker"
 
 const PRIMARY = "btn"
 const PLAIN = "btn btn-soft"
@@ -25,7 +26,7 @@ export function NoAccount({ account, settings, friends }: { account: Account; se
           <p className="text-muted">
             {friends
               ? "Sign in to add friends and see who has the most wins."
-              : "Keep your name, color, look and wins on any phone, and add friends."}{" "}
+              : "Keep your name, piece, look and wins on any phone, and add friends."}{" "}
             You can still play without signing in.
           </p>
           <GoogleButton onPress={account.signIn} />
@@ -78,7 +79,11 @@ function NewAccount({ account, settings }: { account: Account; settings: Account
     return saved && !/^Player \d$/.test(saved) ? saved : account.suggestedName
   })
   const [handle, setHandle] = useState(() => cleanHandle(name))
-  const [seat, setSeat] = useState<Seat>("gold")
+  const [dress, setDress] = useState<Dress>(() => {
+    const { seat, piece } = rememberedDress()
+    // A new account starts without wins, so without a rim.
+    return { seat: seat ?? "gold", piece: earned(piece, 0) }
+  })
   const [busy, setBusy] = useState(false)
   return (
     <form
@@ -86,7 +91,7 @@ function NewAccount({ account, settings }: { account: Account; settings: Account
       onSubmit={async (event) => {
         event.preventDefault()
         setBusy(true)
-        await account.create({ ...settings, name, handle, seat })
+        await account.create({ ...settings, name, handle, ...dress })
         setBusy(false)
       }}
     >
@@ -94,7 +99,7 @@ function NewAccount({ account, settings }: { account: Account; settings: Account
       <p className="text-muted">
         <span className="break-words text-fg">{account.email}</span> doesn’t have a Saap Seedhi account yet.
       </p>
-      <NameFields name={name} handle={handle} seat={seat} onName={setName} onHandle={setHandle} onSeat={setSeat} />
+      <NameFields name={name} handle={handle} dress={dress} wins={0} onName={setName} onHandle={setHandle} onDress={(change) => setDress({ ...dress, ...change })} />
       <button type="submit" className={PRIMARY} disabled={busy || !cleanName(name) || !isHandle(handle)}>
         Create account
       </button>
@@ -108,17 +113,19 @@ function NewAccount({ account, settings }: { account: Account; settings: Account
 export function NameFields({
   name,
   handle,
-  seat,
+  dress,
+  wins,
   onName,
   onHandle,
-  onSeat,
+  onDress,
 }: {
   name: string
   handle: string
-  seat: Seat
+  dress: Dress
+  wins: number
   onName: (name: string) => void
   onHandle: (handle: string) => void
-  onSeat: (seat: Seat) => void
+  onDress: (change: Partial<Dress>) => void
 }) {
   return (
     <>
@@ -139,7 +146,9 @@ export function NameFields({
         />
         <span className="text-sm text-muted">Friends add you with this. At least 3 letters or numbers.</span>
       </label>
-      <SeatDots value={seat} onPick={onSeat} />
+      <div className="card">
+        <PieceRow {...dress} name={name} wins={wins} onPick={onDress} />
+      </div>
     </>
   )
 }

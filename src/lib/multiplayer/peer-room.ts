@@ -24,9 +24,12 @@ const RELAY_RETRY_MS = 5 * 60_000
 /** A voice call that hasn't connected after this long is placed again. */
 const CALL_WAIT_MS = 12_000
 
+/** The color and the piece a player wants. */
+export type Dress = { seat?: string; piece?: string }
+
 type Envelope =
-  | { t: "hello"; id: string; name: string; seat?: string; n?: string }
-  | { t: "roster"; peers: { id: string; name: string; seat?: string; connectionState: PeerInfo["connectionState"] }[]; n?: string }
+  | ({ t: "hello"; id: string; name: string; n?: string } & Dress)
+  | { t: "roster"; peers: ({ id: string; name: string; connectionState: PeerInfo["connectionState"] } & Dress)[]; n?: string }
   | { t: "game"; from: string; data: unknown; n?: string }
   | { t: "bye"; id?: string; n?: string }
   /** The host took this player out of the room. */
@@ -39,6 +42,8 @@ export interface PeerMeshOptions {
   selfId: string
   /** Told to a guest: whether all the places were taken before they came. */
   onFull?: (full: boolean) => void
+  /** Told to a guest: their place in the host's list, which goes by who came first. */
+  onPlace?: (place: number) => void
   onPeersChanged?: (peers: PeerInfo[]) => void
   onMessage?: (from: string, data: unknown) => void
   onJoined?: () => void
@@ -84,20 +89,23 @@ export class PeerMesh {
   private PeerCtor: PeerCtor | null = null
   private wire: RoomWire | null = null
   private helloTimer: ReturnType<typeof setInterval> | null = null
-  private readonly far = new Map<string, { name: string; seat?: string }>()
+  private readonly far = new Map<string, { name: string } & Dress>()
   private readonly wireSeen = new Set<string>()
   private readonly silenced = new Set<string>()
   /** Taken out of the room by the host. */
   private readonly barred = new Set<string>()
-  private seat = ""
+  private dress: Dress = {}
   /** PeerJS reads this object again for every new connection, so a new pass only has to be put in here. */
   private readonly config: RTCConfiguration = { iceServers: DIRECT }
   private relayDue = 0
 
-  setSeat(seat: string) {
-    if (this.seat === seat) return
-    this.seat = seat
+  setDress(dress: Dress) {
+    if (this.dress.seat === dress.seat && this.dress.piece === dress.piece) return
+    this.dress = dress
     this.publishHello()
+    // The host hears it over the direct line too, for when the relays can't be reached.
+    const hello: Envelope = { t: "hello", id: this.opts.selfId, name: this.opts.name, ...dress, n: this.nonce() }
+    if (!this.opts.host) for (const link of this.links.values()) if (link.conn.open) link.conn.send(hello)
     this.emitPeers()
   }
 
@@ -372,7 +380,7 @@ export class PeerMesh {
       const pending = this.grace.get(gameId)
       if (pending) clearTimeout(pending)
       this.grace.delete(gameId)
-      conn.send({ t: "hello", id: this.opts.selfId, name: this.opts.name, seat: this.seat || undefined, n: this.nonce() } satisfies Envelope)
+      conn.send({ t: "hello", id: this.opts.selfId, name: this.opts.name, ...this.dress, n: this.nonce() } satisfies Envelope)
       if (this.mic && this.stream) this.callEveryone()
       this.emitPeers()
     })
@@ -383,7 +391,7 @@ export class PeerMesh {
         gameId = msg.id
         name = msg.name || name
         save("connected")
-        this.noteFar(gameId, name, msg.seat)
+        this.noteFar(gameId, name, msg)
         return
       }
       this.onData(gameId, raw)
@@ -411,7 +419,7 @@ export class PeerMesh {
     if (msg.n && !this.fresh(msg.n)) return
     if (msg.t === "hello") {
       if (msg.id === this.opts.selfId) return
-      this.noteFar(msg.id, msg.name, msg.seat)
+      this.noteFar(msg.id, msg.name, msg)
       return
     }
     if (msg.t === "out") {
@@ -425,6 +433,7 @@ export class PeerMesh {
       this.members = new Set(msg.peers.filter((peer) => peer.connectionState === "connected").map((peer) => peer.id))
       this.callEveryone()
       this.opts.onFull?.(msg.peers.length >= ROOM_SIZE && !msg.peers.some((peer) => peer.id === this.opts.selfId))
+      this.opts.onPlace?.(msg.peers.findIndex((peer) => peer.id === this.opts.selfId))
       this.opts.onPeersChanged?.(
         msg.peers
           .filter((peer) => peer.id !== this.opts.selfId)
@@ -432,6 +441,7 @@ export class PeerMesh {
             id: peer.id,
             name: peer.name,
             seat: peer.seat,
+            piece: peer.piece,
             connectionState: peer.connectionState,
             candidateType: null,
             rttMs: null,
@@ -502,8 +512,8 @@ export class PeerMesh {
         .sort((a, b) => this.arrivals.indexOf(a.id) - this.arrivals.indexOf(b.id))
         .slice(0, ROOM_SIZE - 1)
       const roster = [
-        { id: this.opts.selfId, name: this.opts.name, seat: this.seat || undefined, connectionState: "connected" as const },
-        ...peers.map((peer) => ({ id: peer.id, name: peer.name, seat: peer.seat, connectionState: peer.connectionState })),
+        { id: this.opts.selfId, name: this.opts.name, ...this.dress, connectionState: "connected" as const },
+        ...peers.map((peer) => ({ id: peer.id, name: peer.name, seat: peer.seat, piece: peer.piece, connectionState: peer.connectionState })),
       ]
       const wire = { t: "roster" as const, peers: roster, n: this.nonce() }
       this.publish(wire)
@@ -520,7 +530,7 @@ export class PeerMesh {
   private listedPeers() {
     const map = new Map<string, PeerInfo>()
     for (const [id, info] of this.far) {
-      map.set(id, { id, name: info.name, seat: info.seat, connectionState: "connected", candidateType: null, rttMs: null })
+      map.set(id, { id, name: info.name, seat: info.seat, piece: info.piece, connectionState: "connected", candidateType: null, rttMs: null })
     }
     for (const [id, link] of this.links) {
       const viaRelay = this.far.get(id)
@@ -528,6 +538,7 @@ export class PeerMesh {
         id,
         name: link.name || viaRelay?.name || "Player",
         seat: viaRelay?.seat,
+        piece: viaRelay?.piece,
         connectionState: link.state === "connected" || viaRelay ? "connected" : link.state,
         candidateType: null,
         rttMs: null,
@@ -537,7 +548,7 @@ export class PeerMesh {
   }
 
   private publishHello() {
-    this.publish({ t: "hello", id: this.opts.selfId, name: this.opts.name, seat: this.seat || undefined, n: this.nonce() })
+    this.publish({ t: "hello", id: this.opts.selfId, name: this.opts.name, ...this.dress, n: this.nonce() })
   }
 
   private onWire(msg: Envelope) {
@@ -545,22 +556,22 @@ export class PeerMesh {
     if (msg.t === "hello") {
       if (msg.n && !this.fresh(msg.n)) return
       if (msg.id === this.opts.selfId) return
-      this.noteFar(msg.id, msg.name, msg.seat)
+      this.noteFar(msg.id, msg.name, msg)
       return
     }
     const from = msg.t === "game" ? msg.from : msg.t === "bye" ? msg.id || "relay" : "relay"
     this.onData(from, msg)
   }
 
-  private noteFar(id: string, name: string, seat?: string) {
+  private noteFar(id: string, name: string, { seat, piece }: Dress) {
     if (!id || id === this.opts.selfId) return
     if (this.barred.has(id)) {
       if (this.opts.host) this.publish({ t: "out", id, n: this.nonce() })
       return
     }
     const prev = this.far.get(id)
-    const next = { name: name || prev?.name || "Player", seat: seat || prev?.seat }
-    const same = prev?.name === next.name && prev?.seat === next.seat
+    const next = { name: name || prev?.name || "Player", seat: seat || prev?.seat, piece: piece || prev?.piece }
+    const same = prev?.name === next.name && prev?.seat === next.seat && prev?.piece === next.piece
     this.far.set(id, next)
     const link = this.links.get(id)
     if (link && link.state !== "connected") {

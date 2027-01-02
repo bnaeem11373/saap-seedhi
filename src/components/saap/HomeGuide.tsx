@@ -5,7 +5,7 @@ import { GoogleButton } from "./Account"
 import { invitedRoom } from "./invite"
 import { Sheet } from "./LookPicker"
 import { AgreeLine } from "./Safety"
-import { Token } from "./Setup"
+import { Token } from "./Coin"
 
 type InstallPrompt = Event & {
   prompt: () => Promise<void>

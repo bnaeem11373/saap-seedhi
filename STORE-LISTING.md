@@ -19,7 +19,7 @@ These answers match the code and the policy of January 2, 2027. If the app start
 - Name: Saap Seedhi
 - Subtitle (Apple, 30): Snakes and ladders, with voice
 - Short description (Google, 80): Snakes and ladders on one phone, or online with friends and live voice.
-- Keywords (Apple, 100): `snakes,ladders,ludo,board,dice,family,friends,voice,desi,pakistan,india,classic`
+- Keywords (Apple, 100): `snakes,ladders,ludo,board,dice,family,friends,voice,desi,pakistan,india,cards`
 - Category: Games: Board, Family (Apple) / Board (Google)
 - Price: free, no purchases, no ads
 
@@ -30,6 +30,9 @@ Description:
 ```
 The snakes and ladders you grew up with, with several hand-drawn looks to pick from.
 
+- Classic: the board you know
+- Reloaded: a new board every game, and power cards to swap places, roll twice, block a snake or send one after a friend
+- 25 free pieces in 12 colors, with silver, gold and diamond rims to win
 - One phone: pass it around
 - Online: share a code or a link, and talk while you play
 - Up to 6 players

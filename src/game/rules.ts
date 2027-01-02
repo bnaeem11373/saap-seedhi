@@ -1,4 +1,4 @@
-export type Seat = "gold" | "jade" | "coral" | "ivory" | "violet" | "amber"
+export type Seat = (typeof SEATS)[number]
 export type LinkKind = "snake" | "ladder"
 
 export type Point = { x: number; y: number }
@@ -10,7 +10,8 @@ export type Link = {
   bow: number
 }
 
-export const SEATS: Seat[] = ["gold", "jade", "coral", "ivory", "violet", "amber"]
+/** The first six are the colors a new game hands out. */
+export const SEATS = ["gold", "jade", "coral", "ivory", "violet", "amber", "pink", "teal", "brown", "sky", "lime", "grey"] as const
 
 /** The classic Chutes and Ladders board: nine ladders, ten snakes. */
 export const LINKS: Link[] = [
@@ -35,7 +36,27 @@ export const LINKS: Link[] = [
   { start: 98, end: 78, kind: "snake", bow: 20 },
 ]
 
-export const LINK_AT = new Map(LINKS.map((link) => [link.start, link]))
+/** A Reloaded board, small enough to send: [start, end, bow] for every snake and ladder, and the card squares. */
+export type Board = { links: [start: number, end: number, bow: number][]; stars: number[] }
+
+/** A board ready to play and draw. */
+export type Layout = { links: Link[]; at: Map<number, Link>; stars: number[] }
+
+const CLASSIC: Layout = { links: LINKS, at: new Map(LINKS.map((link) => [link.start, link])), stars: [] }
+const layouts = new Map<string, Layout>()
+
+/** Without a board it is the classic one. The same board always gives the same object, so it is drawn only once. */
+export function layoutOf(board?: Board): Layout {
+  if (!board) return CLASSIC
+  const key = JSON.stringify([board.links, board.stars])
+  const known = layouts.get(key)
+  if (known) return known
+  const links = board.links.map(([start, end, bow]): Link => ({ start, end, bow, kind: end > start ? "ladder" : "snake" }))
+  const layout = { links, at: new Map(links.map((link) => [link.start, link])), stars: board.stars }
+  if (layouts.size > 7) layouts.clear()
+  layouts.set(key, layout)
+  return layout
+}
 
 export const VIEW = { w: 1000, h: 1040 }
 const GRID = { x: 28, y: 28, size: 940 }

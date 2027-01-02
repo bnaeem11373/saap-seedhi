@@ -1,3 +1,4 @@
+import type { SoundKind } from "./machine"
 import type { Look } from "./themes.ts"
 
 /** iPhones and iPads. Every browser there is Safari underneath, and an iPad says it is a Mac. */
@@ -174,6 +175,46 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType, ga
   osc.stop(audio.currentTime + start + dur + 0.02)
 }
 
+/** One note that slides to another. */
+function glide(from: number, to: number, start: number, dur: number, type: OscillatorType, gain: number) {
+  const audio = context()
+  if (!audio) return
+  const at = audio.currentTime + start
+  const osc = audio.createOscillator()
+  const amp = audio.createGain()
+  osc.type = type
+  osc.frequency.setValueAtTime(from, at)
+  osc.frequency.exponentialRampToValueAtTime(to, at + dur)
+  amp.gain.setValueAtTime(0.0001, at)
+  amp.gain.exponentialRampToValueAtTime(gain, at + 0.05)
+  amp.gain.setValueAtTime(gain, at + dur * 0.7)
+  amp.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  osc.connect(amp)
+  amp.connect(out!.volume)
+  osc.start(at)
+  osc.stop(at + dur + 0.02)
+}
+
+/** A snake's hiss. */
+function hiss(start: number, seconds: number, gain: number) {
+  const audio = context()
+  if (!audio) return
+  const buffer = audio.createBuffer(1, Math.round(audio.sampleRate * seconds), audio.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / data.length)
+  const source = audio.createBufferSource()
+  const high = audio.createBiquadFilter()
+  const amp = audio.createGain()
+  source.buffer = buffer
+  high.type = "highpass"
+  high.frequency.value = 3200
+  amp.gain.value = gain
+  source.connect(high)
+  high.connect(amp)
+  amp.connect(out!.volume)
+  source.start(audio.currentTime + start)
+}
+
 /** A cat's voice: a buzzy note whose pitch and mouth shape both move. Each step is [second, pitch, mouth]. */
 function voice(steps: [number, number, number][], gain: number, start = 0, trill = 0) {
   const audio = context()
@@ -243,14 +284,12 @@ function purr(start: number, seconds: number, gain: number) {
   source.start(audio.currentTime + start)
 }
 
-type Kind = "dice" | "snake" | "ladder" | "win" | "bust"
-
-export function playCue(kind: Kind, look?: Look) {
+export function playCue(kind: SoundKind, look?: Look) {
   whenOn(() => sound(kind, look))
 }
 
 /** No sound is deeper than about 300 Hz alone: the small speaker of a phone hardly plays that. */
-function sound(kind: Kind, look?: Look) {
+function sound(kind: SoundKind, look?: Look) {
   if (look === "ragdoll") {
     if (kind === "snake") return voice([[0, 480, 700], [0.16, 760, 1500], [0.36, 690, 1300], [0.72, 360, 600]], 0.16)
     if (kind === "ladder") return voice([[0, 420, 900], [0.14, 560, 1300], [0.34, 900, 2000]], 0.13, 0, 27)
@@ -272,6 +311,40 @@ function sound(kind: Kind, look?: Look) {
     tone(660, 0, 0.14, "sawtooth", 0.035)
     tone(494, 0.1, 0.14, "sawtooth", 0.035)
     tone(330, 0.2, 0.26, "sawtooth", 0.035)
+    return
+  }
+  if (kind === "card") {
+    tone(1047, 0, 0.09, "triangle", 0.05)
+    tone(1319, 0.08, 0.09, "triangle", 0.05)
+    tone(1568, 0.16, 0.09, "triangle", 0.05)
+    tone(2093, 0.24, 0.3, "triangle", 0.045)
+    return
+  }
+  if (kind === "twice") {
+    for (const at of [0, 0.22]) {
+      tone(523, at, 0.08, "triangle", 0.06)
+      tone(784, at + 0.08, 0.12, "triangle", 0.06)
+    }
+    return
+  }
+  // The pieces set off about a second after the card comes up.
+  if (kind === "swap") {
+    tone(587, 0, 0.1, "triangle", 0.05)
+    tone(880, 0.1, 0.14, "triangle", 0.05)
+    glide(440, 1180, 0.95, 0.7, "triangle", 0.05)
+    glide(1180, 440, 0.95, 0.7, "triangle", 0.04)
+    return
+  }
+  // A snake charmer's pipe.
+  if (kind === "charm") {
+    const notes = [622, 659, 784, 659, 831, 784, 659]
+    notes.forEach((note, index) => tone(note, index * 0.13, index === notes.length - 1 ? 0.45 : 0.15, "square", 0.022))
+    return
+  }
+  if (kind === "sent") {
+    hiss(0.05, 0.55, 0.09)
+    hiss(0.68, 0.3, 0.07)
+    glide(720, 300, 0.95, 0.75, "sawtooth", 0.035)
     return
   }
   if (kind === "bust") {

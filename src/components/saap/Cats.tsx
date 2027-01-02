@@ -3,7 +3,7 @@ import { fur, hairs, plume, trackOf } from "./fur"
 
 /** Ragdolls in their real colors: dark brown, grey-blue and orange points on cream fur. */
 type Coat = "seal" | "blue" | "flame"
-/** By the square of the face, so that no two cats of one color cross. */
+/** The classic board, by the square of the face, so that no two cats of one color cross. Other boards have no crossings. */
 const COATS: Record<number, Coat> = { 98: "seal", 95: "flame", 93: "blue", 87: "blue", 64: "flame", 62: "seal", 56: "flame", 49: "blue", 47: "seal", 16: "flame" }
 
 const point = (coat: Coat) => `var(--cat-${coat})`
@@ -68,7 +68,9 @@ function Paws({ at, t, color }: { at: (t: number) => Point; t: number; color: st
   )
 }
 
-const CATS = LINKS.filter((link) => link.kind === "snake").map((link) => {
+const COAT_ORDER: Coat[] = ["seal", "flame", "blue"]
+
+const catOf = (link: Link, index: number, classic: boolean) => {
   const curve = snakeCurve(link)
   const long = Math.hypot(curve.tail.x - curve.head.x, curve.tail.y - curve.head.y)
   const track = trackOf(Array.from({ length: STEPS + 1 }, (_, i) => curve.at(1 - i / STEPS)))
@@ -76,7 +78,7 @@ const CATS = LINKS.filter((link) => link.kind === "snake").map((link) => {
   const body = { from: rump, half: 11.5, tuft: 6, step: 15 }
   return {
     key: link.start,
-    coat: COATS[link.start] ?? "seal",
+    coat: (classic ? COATS[link.start] : undefined) ?? COAT_ORDER[index % 3]!,
     head: curve.head,
     at: curve.at,
     // Short cats still need room for a face, four paws and a tail.
@@ -87,13 +89,26 @@ const CATS = LINKS.filter((link) => link.kind === "snake").map((link) => {
     saddle: fur(track, { from: track.length * 0.36, to: track.length * 0.68, half: 4.5, tuft: 5, step: 14 }),
     hairs: hairs(track, { ...body, half: 10, step: 17, tuft: 5 }),
   }
-})
+}
+
+const drawn = new WeakMap<Link[], ReturnType<typeof catOf>[]>()
+
+/** Combing the fur takes a moment, so every board is done once. */
+function catsOn(links: Link[]) {
+  let cats = drawn.get(links)
+  if (!cats) {
+    const classic = links === LINKS
+    cats = links.filter((link) => link.kind === "snake").map((link, index) => catOf(link, index, classic))
+    drawn.set(links, cats)
+  }
+  return cats
+}
 
 /** A stretched-out ragdoll on every snake: the face is where you land, the tail is where you end. */
-export function LongCats() {
+export function LongCats({ links }: { links: Link[] }) {
   return (
     <>
-      {CATS.map(({ key, coat, at, front, back, body, saddle, tail, hairs: strands }) => (
+      {catsOn(links).map(({ key, coat, at, front, back, body, saddle, tail, hairs: strands }) => (
         <g key={key} stroke="var(--cat-line)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
           <path d={tail} fill={point(coat)} />
           <Paws at={at} t={front} color="var(--cat-fur)" />
@@ -108,10 +123,10 @@ export function LongCats() {
 }
 
 /** Each sits low and to the right in its square, clear of the number. */
-export function LongCatFaces() {
+export function LongCatFaces({ links }: { links: Link[] }) {
   return (
     <>
-      {CATS.map(({ key, coat, head }) => (
+      {catsOn(links).map(({ key, coat, head }) => (
         <g key={key} transform={`translate(${head.x + 15} ${head.y + 11}) scale(0.82)`}>
           <CatFace coat={coat} />
         </g>

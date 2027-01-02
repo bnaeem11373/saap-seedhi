@@ -62,9 +62,19 @@
   --color-seat-ivory: #58804f;
   --color-seat-violet: #7d6399;
   --color-seat-amber: #c27a3e;
+  --color-seat-pink: #e088b4;
+  --color-seat-teal: #17a39c;
+  --color-seat-brown: #6b4226;
+  --color-seat-sky: #86c5ea;
+  --color-seat-lime: #a6c72e;
+  --color-seat-grey: #565b61;
   --seat-ink: #ffffff;
   --seat-ink-jade: #2c3836;
   --seat-ink-amber: #22201c;
+  --seat-ink-pink: #22201c;
+  --seat-ink-teal: #22201c;
+  --seat-ink-sky: #22201c;
+  --seat-ink-lime: #22201c;
   --b1: #fbfcfa;
   --b2: #e3ebe6;
   --b-num: #5c6b69;
@@ -100,10 +110,16 @@
   --color-danger: #e59a8c;
   --color-seat-gold: #86b1ce;
   --color-seat-jade: #dcbc6c;
-  --color-seat-coral: #d98f80;
+  --color-seat-coral: #e07f74;
   --color-seat-ivory: #94bb8a;
-  --color-seat-violet: #b79fd0;
-  --color-seat-amber: #dc9f6b;
+  --color-seat-violet: #b68fe0;
+  --color-seat-amber: #ec9748;
+  --color-seat-pink: #f5a0cb;
+  --color-seat-teal: #2fc4b8;
+  --color-seat-brown: #a5714e;
+  --color-seat-sky: #cdeeff;
+  --color-seat-lime: #c8e85a;
+  --color-seat-grey: #7f878e;
   --seat-ink: #1a2126;
   --b1: #36424a;
   --b2: #2c373e;
@@ -152,9 +168,19 @@
   --color-seat-ivory: #4f7d35;
   --color-seat-violet: #7c6397;
   --color-seat-amber: #c07637;
+  --color-seat-pink: #e088b4;
+  --color-seat-teal: #17a39c;
+  --color-seat-brown: #6b4226;
+  --color-seat-sky: #86c5ea;
+  --color-seat-lime: #a6c72e;
+  --color-seat-grey: #565b61;
   --seat-ink: #ffffff;
   --seat-ink-jade: #27362b;
   --seat-ink-amber: #1f1c16;
+  --seat-ink-pink: #1f1c16;
+  --seat-ink-teal: #1f1c16;
+  --seat-ink-sky: #1f1c16;
+  --seat-ink-lime: #1f1c16;
   --b1: #f6f8ea;
   --b2: #dfe7ca;
   --b-num: #58664f;
@@ -190,10 +216,16 @@
   --color-danger: #e79c8d;
   --color-seat-gold: #8db4cc;
   --color-seat-jade: #ddbf72;
-  --color-seat-coral: #d98f7f;
+  --color-seat-coral: #e07f74;
   --color-seat-ivory: #9cc191;
-  --color-seat-violet: #b9a2d2;
-  --color-seat-amber: #dba06c;
+  --color-seat-violet: #b68fe0;
+  --color-seat-amber: #ec9748;
+  --color-seat-pink: #f5a0cb;
+  --color-seat-teal: #2fc4b8;
+  --color-seat-brown: #a5714e;
+  --color-seat-sky: #cdeeff;
+  --color-seat-lime: #c8e85a;
+  --color-seat-grey: #7f878e;
   --seat-ink: #15211f;
   --b1: #31453f;
   --b2: #293b36;
@@ -234,9 +266,19 @@
   --color-seat-ivory: #4f7f6a;
   --color-seat-violet: #7a5c92;
   --color-seat-amber: #bf7440;
+  --color-seat-pink: #e088b4;
+  --color-seat-teal: #17a39c;
+  --color-seat-brown: #6b4226;
+  --color-seat-sky: #86c5ea;
+  --color-seat-lime: #a6c72e;
+  --color-seat-grey: #565b61;
   --seat-ink: #ffffff;
   --seat-ink-jade: #26304f;
   --seat-ink-amber: #1d1a1a;
+  --seat-ink-pink: #1d1a1a;
+  --seat-ink-teal: #1d1a1a;
+  --seat-ink-sky: #1d1a1a;
+  --seat-ink-lime: #1d1a1a;
   --b1: #f4f3f6;
   --b2: #dde1ea;
   --b-num: #585f78;
@@ -268,10 +310,16 @@
   --color-danger: #e89a90;
   --color-seat-gold: #94a9e0;
   --color-seat-jade: #d9b970;
-  --color-seat-coral: #d98a80;
-  --color-seat-ivory: #86bba2;
-  --color-seat-violet: #bb9fd2;
-  --color-seat-amber: #dc9c6c;
+  --color-seat-coral: #e07f74;
+  --color-seat-ivory: #93c37f;
+  --color-seat-violet: #c08fe6;
+  --color-seat-amber: #ec9748;
+  --color-seat-pink: #f5a0cb;
+  --color-seat-teal: #2fc4b8;
+  --color-seat-brown: #a5714e;
+  --color-seat-sky: #cdeeff;
+  --color-seat-lime: #c8e85a;
+  --color-seat-grey: #7f878e;
   --seat-ink: #171c30;
   --b1: #333d5f;
   --b2: #293250;
@@ -308,9 +356,19 @@
   --color-seat-ivory: #5b8060;
   --color-seat-violet: #80659c;
   --color-seat-amber: #c87a3c;
+  --color-seat-pink: #e088b4;
+  --color-seat-teal: #17a39c;
+  --color-seat-brown: #6b4226;
+  --color-seat-sky: #86c5ea;
+  --color-seat-lime: #a6c72e;
+  --color-seat-grey: #565b61;
   --seat-ink: #ffffff;
   --seat-ink-jade: #33261f;
   --seat-ink-amber: #1f1813;
+  --seat-ink-pink: #1f1813;
+  --seat-ink-teal: #1f1813;
+  --seat-ink-sky: #1f1813;
+  --seat-ink-lime: #1f1813;
   --b1: #f3f7fb;
   --b2: #d3e0ed;
   --b-num: #4f6076;
@@ -361,10 +419,16 @@
   --color-danger: #eb9d92;
   --color-seat-gold: #8fbbe6;
   --color-seat-jade: #e0c074;
-  --color-seat-coral: #e0938a;
+  --color-seat-coral: #e07f74;
   --color-seat-ivory: #97c29b;
-  --color-seat-violet: #bda4da;
-  --color-seat-amber: #e3a470;
+  --color-seat-violet: #b68fe0;
+  --color-seat-amber: #ec9748;
+  --color-seat-pink: #f5a0cb;
+  --color-seat-teal: #2fc4b8;
+  --color-seat-brown: #a5714e;
+  --color-seat-sky: #cdeeff;
+  --color-seat-lime: #c8e85a;
+  --color-seat-grey: #7f878e;
   --seat-ink: #141a2c;
   --b1: #303b5d;
   --b2: #252e4b;
@@ -651,18 +715,48 @@
   background: none;
 }
 
-.color-btn {
+.coin-btn {
   display: grid;
   flex: none;
   place-items: center;
   width: 3.5rem;
+  height: 3rem;
+}
+
+/* A piece, drawn with a little room around it for the sparkles of a diamond rim. */
+.coin {
+  display: block;
+  width: 2.6rem;
+  height: 2.6rem;
+  overflow: visible;
+}
+
+.coin-row {
+  flex: none;
+  width: 2.75rem;
   height: 2.75rem;
 }
 
-.color-btn > span {
-  width: 1.65rem;
-  height: 1.65rem;
-  border-radius: 999px;
+.spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spark 2.4s ease-in-out infinite;
+}
+
+.spark-late {
+  animation-delay: 1.2s;
+}
+
+@keyframes spark {
+  0%,
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+  50% {
+    opacity: 0.25;
+    scale: 0.45;
+  }
 }
 
 .kind-btn {
@@ -750,25 +844,86 @@
   opacity: 0.2;
 }
 
-.color-pop {
-  position: fixed;
-  z-index: 40;
-  width: 19rem;
-  max-width: calc(100vw - 1.5rem);
-  padding: 0.4rem 0.75rem;
-  border-radius: var(--round);
-  background: var(--color-surface);
-  box-shadow: 0 0 0 1px var(--color-line), 0 10px 28px rgb(0 0 0 / 0.22);
+/* The sheet where a piece is put together */
+
+.piece-show {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.coin-show {
+  flex: none;
+  width: 6.25rem;
+  height: 6.25rem;
+  animation: coin-in 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+@keyframes coin-in {
+  from {
+    transform: scale(0.8);
+  }
+}
+
+.piece-colors {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  gap: 0.15rem;
+}
+
+.piece-rims,
+.piece-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.piece-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.45rem 0.1rem 0.4rem;
+  border-radius: min(var(--round), 0.9rem);
+  font-size: 0.8rem;
+  line-height: 1.2;
+}
+
+.piece-tile .coin {
+  width: 3.1rem;
+  height: 3.1rem;
+}
+
+.piece-tile > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  white-space: nowrap;
+}
+
+.piece-tile[aria-pressed="true"] {
+  background: var(--color-bg);
+  box-shadow: inset 0 0 0 2px var(--color-fg);
+  font-weight: 700;
+}
+
+.piece-tile[data-locked] .coin {
+  opacity: 0.5;
+}
+
+.piece-tile[data-locked] > span {
+  color: var(--color-muted);
 }
 
 .token {
-  display: grid;
-  place-items: center;
+  display: block;
+  flex: none;
   width: 3.1rem;
   height: 3.1rem;
-  border-radius: 999px;
-  font-size: 1.3rem;
-  font-weight: 700;
+  overflow: visible;
 }
 
 .token-large {
@@ -1548,26 +1703,35 @@
 
 .score-dot {
   position: relative;
-  display: grid;
+  display: block;
   flex: none;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 999px;
-  background: var(--seat);
-  color: var(--seat-on);
+  width: 1.85rem;
+  height: 1.85rem;
+}
+
+.score-dot .coin {
+  width: 100%;
+  height: 100%;
 }
 
 button.score-dot::after {
   content: "";
   position: absolute;
-  inset: -0.25rem -0.4rem;
+  inset: -0.2rem -0.4rem;
 }
 
-.score-dot[aria-pressed="true"] {
-  background: var(--color-soft);
-  color: var(--color-fg);
-  box-shadow: inset 0 0 0 2px var(--seat);
+/* A bot, or whether you can hear this player */
+.score-badge {
+  position: absolute;
+  right: -0.25rem;
+  bottom: -0.15rem;
+  display: grid;
+  place-items: center;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 999px;
+  background: var(--color-fg);
+  color: var(--color-bg);
 }
 
 /* Names that shrink a little instead of being cut off */
@@ -1678,6 +1842,288 @@ button.score-dot::after {
   color: color-mix(in srgb, var(--turn) 50%, var(--color-fg));
 }
 
+/* The power cards in your hand, next to the die */
+
+.hand {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 3.9rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.hand-cards {
+  display: flex;
+  justify-content: center;
+}
+
+.hand .card-face,
+.card-slot {
+  width: 2.9rem;
+}
+
+.hand-cards[data-count="2"] .card-face {
+  width: 2.6rem;
+  rotate: -7deg;
+}
+
+.hand-cards[data-count="2"] .card-face + .card-face {
+  margin-left: -0.95rem;
+  rotate: 7deg;
+  translate: 0 0.15rem;
+}
+
+.card-slot {
+  display: block;
+  aspect-ratio: 100 / 140;
+  border: 2px dashed color-mix(in srgb, var(--color-muted) 65%, transparent);
+  border-radius: 0.45rem;
+}
+
+.hand-word {
+  white-space: nowrap;
+}
+
+.hand[data-ready] .hand-word {
+  padding: 0.05rem 0.7rem;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.hand[data-ready] .hand-cards {
+  animation: hand-nudge 1.6s ease-in-out infinite;
+}
+
+@keyframes hand-nudge {
+  50% {
+    transform: translateY(-0.25rem);
+  }
+}
+
+.card-face {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.hand-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.hand-list > li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.hand-list .card-face {
+  width: 4.75rem;
+}
+
+.btn-small {
+  width: auto;
+  min-height: 2.75rem;
+  margin-top: 0.5rem;
+  padding-inline: 1.6rem;
+  font-size: 1.05rem;
+}
+
+.card-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.card-guide ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.card-guide li {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.card-guide .card-face {
+  width: 2.5rem;
+}
+
+.star-word {
+  color: var(--star);
+  -webkit-text-stroke: 1px var(--star-edge);
+  font-size: 1.25em;
+  line-height: 1;
+}
+
+/* A card that is found, played or used up shows large over the board for a moment */
+
+.card-pop {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5cqmin;
+  container-type: size;
+  pointer-events: none;
+  animation: card-pop-away var(--card-time) linear both;
+}
+
+.card-pop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--color-bg) 88%, transparent) 24%, color-mix(in srgb, var(--color-bg) 30%, transparent) 72%);
+}
+
+.card-pop-card {
+  position: relative;
+  width: 40cqmin;
+  animation: card-pop-in 0.5s cubic-bezier(0.2, 1.35, 0.4, 1) both;
+}
+
+.card-pop-card .card-face {
+  width: 100%;
+  filter: drop-shadow(0 0 5cqmin color-mix(in srgb, var(--tint) 70%, transparent));
+}
+
+.card-pop p {
+  position: relative;
+  max-width: 88cqw;
+  padding: 1.6cqmin 4cqmin;
+  border-radius: 999px;
+  background: var(--color-fg);
+  color: var(--color-bg);
+  font-size: clamp(0.95rem, 4.6cqmin, 1.5rem);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.card-pop[data-moves] {
+  animation-name: card-pop-go;
+}
+
+@keyframes card-pop-in {
+  from {
+    opacity: 0;
+    transform: perspective(60rem) rotateY(150deg) scale(0.3);
+  }
+}
+
+@keyframes card-pop-away {
+  0%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Gone by the time the pieces move */
+@keyframes card-pop-go {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Classic or Reloaded */
+
+.mode-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.mode-tile {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.5rem 0.7rem;
+  border-radius: var(--round);
+  background: var(--color-surface);
+  text-align: left;
+  line-height: 1.25;
+}
+
+.mode-tile > strong,
+.mode-tile > span:last-child {
+  padding-inline: 0.35rem;
+}
+
+.mode-tile > strong {
+  margin-top: 0.5rem;
+  font-size: 1.15rem;
+}
+
+.mode-tile > span:last-child {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.mode-tile[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px var(--color-primary);
+}
+
+.mode-tile:disabled {
+  opacity: 0.45;
+}
+
+.mode-art {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: calc(min(var(--round), 1.2rem) * 0.7);
+  background: var(--b1);
+}
+
+.mode-art > svg {
+  display: block;
+  width: 100%;
+  height: 4.2rem;
+}
+
+.mode-cards {
+  position: absolute;
+  left: 6%;
+  top: 18%;
+  display: flex;
+}
+
+.mode-cards .card-face {
+  width: 2.2rem;
+}
+
+.mode-cards .card-face:nth-child(1) {
+  rotate: -9deg;
+}
+
+.mode-cards .card-face:nth-child(2) {
+  margin-left: -0.55rem;
+  translate: 0 -0.2rem;
+}
+
+.mode-cards .card-face:nth-child(3) {
+  margin-left: -0.55rem;
+  rotate: 9deg;
+}
+
 .dock-act {
   flex: none;
   display: flex;
@@ -1745,6 +2191,21 @@ button.score-dot::after {
   place-items: center;
   border-radius: min(var(--round), 22%);
   background: var(--die, var(--color-surface));
+}
+
+/* Reloaded: the star squares and the snake a card sends */
+[data-mode="light"] {
+  --star: #f5b81f;
+  --star-edge: #8d5f05;
+  --star-bg: color-mix(in srgb, #f5b81f 30%, var(--b1));
+  --sent: #c9423a;
+}
+
+[data-mode="dark"] {
+  --star: #ffce4a;
+  --star-edge: #2b2108;
+  --star-bg: color-mix(in srgb, #ffce4a 24%, var(--b2));
+  --sent: #ec7468;
 }
 
 [data-mode="dark"] {
@@ -1901,8 +2362,19 @@ button.score-dot::after {
 
 /* Small phones */
 @media (max-width: 350px) {
-  .player-row .color-btn {
+  .player-row .coin-btn {
     width: 2.9rem;
+  }
+  .piece-show {
+    gap: 0.5rem;
+  }
+  .coin-show {
+    width: 5rem;
+    height: 5rem;
+  }
+  .seat-dot {
+    width: 2.6rem;
+    height: 2.6rem;
   }
   .player-row .kind-btn {
     padding-inline: 0.3rem;
@@ -1924,10 +2396,30 @@ button.score-dot::after {
   .table-head > .gap-3 {
     gap: 0.5rem;
   }
+  /* Room for the words, so they don't take height from the board */
+  .dock {
+    gap: 0.5rem;
+    padding-inline: 0.85rem;
+  }
+  .dock-words p {
+    font-size: 0.88rem;
+    line-height: 1.25;
+  }
+  .dock-act,
+  .die-btn {
+    min-width: 4.9rem;
+  }
+  .hand {
+    min-width: 3rem;
+  }
 }
 
 /* Short phones */
 @media (max-height: 700px) {
+  .score-dot {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
   /* The code and the invite button share a line, so all six players show without scrolling. */
   .room-top {
     flex-flow: row wrap;
@@ -2013,6 +2505,11 @@ button.score-dot::after {
 }
 
 /* Winning */
+
+.also-btn {
+  justify-content: center;
+  font-size: 1rem;
+}
 
 .winner-piece {
   transform-box: fill-box;
@@ -2121,7 +2618,7 @@ button.score-dot::after {
   box-shadow:
     inset 0 0 0 1.6cqmin var(--win),
     inset 0 0 0 2.3cqmin color-mix(in srgb, var(--win-ink) 75%, transparent),
-    0 0 0 1.5cqmin var(--b-goal),
+    0 0 0 1.5cqmin var(--rim, var(--b-goal)),
     0 0 0 2.2cqmin var(--color-bg);
   font-family: var(--font-display);
   font-size: 19cqmin;
@@ -2142,6 +2639,24 @@ button.score-dot::after {
   background: linear-gradient(115deg, transparent 42%, rgb(255 255 255 / 0.5) 50%, transparent 58%);
   transform: translateX(-110%);
   animation: win-glint 3.2s ease-in-out 1.7s infinite;
+}
+
+/* The winner's own rim, if they have one */
+.win-coin[data-finish="silver"] {
+  --rim: #bcc4cb;
+}
+
+.win-coin[data-finish="gold"] {
+  --rim: #f1b71f;
+}
+
+.win-coin[data-finish="diamond"] {
+  --rim: #9fe3f7;
+}
+
+.win-face .figure {
+  width: 66%;
+  height: 66%;
 }
 
 .win-crown {

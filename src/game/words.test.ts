@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { playersFromPeers } from "./online.ts"
+import { playersFrom } from "./online.ts"
 import { cleanWords, isBad } from "./words.ts"
 
 test("bad words and their look-alikes are caught", () => {
@@ -18,5 +18,5 @@ test("only the bad word is starred", () => {
 })
 
 test("a name that arrives from another phone is cleaned", () => {
-  assert.deepEqual(playersFromPeers({ id: "a", name: "Ada" }, [{ id: "b", name: "sh1t" }]).map((player) => player.name), ["Ada", "****"])
+  assert.deepEqual(playersFrom([{ id: "a", name: "Ada" }, { id: "b", name: "sh1t" }]).map((player) => player.name), ["Ada", "****"])
 })

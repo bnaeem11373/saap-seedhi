@@ -1,11 +1,15 @@
 import type { ReactNode } from "react"
 import { Bot, Volume2, VolumeX } from "lucide-react"
-import type { GameState, Player } from "@/game/machine"
+import type { Card } from "@/game/cards"
+import { unlockedBy } from "@/game/pieces"
+import { counts, type GameState, type Player } from "@/game/machine"
 import type { Look } from "@/game/themes"
 import { Board } from "./Board"
+import { Coin } from "./Coin"
 import { Dice } from "./Dice"
 import { FitText } from "./fit"
-import { moverPoint } from "./motion"
+import { moversOf, sentSnake } from "./motion"
+import { CardPop, Hand } from "./PowerCards"
 import { ReactionLayer, type Shown } from "./Reactions"
 import { TapSwitch, isMine, useStepTouch } from "./touch"
 import { WinPop } from "./WinPop"
@@ -17,6 +21,12 @@ type Props = {
   die: { value: number; rollKey: number; waiting?: boolean }
   /** What the main button does now. Without onClick it only says what is happening. */
   action: { label: string; roll?: boolean; onClick?: () => void }
+  /** A second thing to do once the game is over. */
+  also?: { label: string; onClick: () => void }
+  /** Reloaded: whose cards are shown, and whether they can be played from this phone right now. */
+  hand?: { who: number; live: boolean; onPlay: (card: Card, target?: number) => void }
+  /** How many games the winner has won by now, when this phone knows it. */
+  winnerWins?: number
   selfId?: string
   left: ReactNode
   right: ReactNode
@@ -32,11 +42,12 @@ function news(state: GameState): string {
   return "First to 100 wins"
 }
 
-export function Table({ state, look, shake, die, action, selfId, left, right, others, reactions = [] }: Props) {
+export function Table({ state, look, shake, die, action, also, hand, winnerWins, selfId, left, right, others, reactions = [] }: Props) {
   const won = state.phase.type === "won"
   const active = state.phase.type === "won" ? state.phase.who : state.current
   const player = state.players[active]
   const mine = selfId !== undefined && player?.id === selfId
+  const rim = won && winnerWins && counts(state.players, active) ? unlockedBy(winnerWins) : undefined
   const title = won ? `${player?.name ?? "Winner"} wins` : mine ? "Your turn" : `${player?.name ?? "Player"}’s turn`
   const dice = (
     <Dice
@@ -90,17 +101,19 @@ export function Table({ state, look, shake, die, action, selfId, left, right, ot
           })}
         </ul>
         <div className="play-board">
-          <Board players={state.players} active={active} mover={moverPoint(state)} shake={shake} champion={won} look={look} />
+          <Board players={state.players} active={active} movers={moversOf(state)} sent={sentSnake(state)} plan={state.board} shake={shake} champion={won} look={look} />
           <ReactionLayer shown={reactions} />
-          {won && player ? <WinPop seat={player.seat} name={player.name} /> : null}
+          {won && player ? <WinPop seat={player.seat} name={player.name} piece={player.piece} /> : null}
+          {state.phase.type === "card" ? <CardPop state={state} /> : null}
         </div>
         <section className="dock">
           <div className="dock-words">
             <h1 className="turn-name">
               <FitText text={title} lines={2} />
             </h1>
-            <p aria-live="polite">{news(state)}</p>
+            <p aria-live="polite">{rim ? <strong className="text-fg">{rim.name} rim unlocked!</strong> : news(state)}</p>
           </div>
+          {hand && state.board && !won ? <Hand key={selfId === undefined ? hand.who : "me"} state={state} {...hand} /> : null}
           <div className="dock-act">
             {tapDie ? (
               <div className="relative">
@@ -117,9 +130,16 @@ export function Table({ state, look, shake, die, action, selfId, left, right, ot
                 <TapSwitch onTap={action.onClick} />
               </div>
             ) : (
-              <button type="button" className="btn" onClick={action.onClick}>
-                {action.label}
-              </button>
+              <div className="flex flex-1 flex-col items-stretch">
+                <button type="button" className="btn" onClick={action.onClick}>
+                  {action.label}
+                </button>
+                {also ? (
+                  <button type="button" className="text-btn also-btn" onClick={also.onClick}>
+                    {also.label}
+                  </button>
+                ) : null}
+              </div>
             )}
           </div>
         </section>
@@ -130,14 +150,18 @@ export function Table({ state, look, shake, die, action, selfId, left, right, ot
 
 function Dot({ player, self, others }: { player: Player; self: boolean; others: Props["others"] }) {
   const { id } = player
+  const coin = <Coin seat={player.seat} name={player.name} piece={player.piece} />
   if (player.kind === "house") {
     return (
       <span className="score-dot" role="img" aria-label="Bot">
-        <Bot size={15} />
+        {coin}
+        <span className="score-badge">
+          <Bot size={11} />
+        </span>
       </span>
     )
   }
-  if (!others || !id || self) return <span className="score-dot" />
+  if (!others || !id || self) return <span className="score-dot">{coin}</span>
   const muted = others.quiet.includes(id)
   return (
     <button
@@ -146,7 +170,8 @@ function Dot({ player, self, others }: { player: Player; self: boolean; others: 
       aria-label={`Mute, report or block ${player.name}`}
       onClick={() => others.open(id)}
     >
-      {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+      {coin}
+      <span className="score-badge">{muted ? <VolumeX size={10} /> : <Volume2 size={10} />}</span>
     </button>
   )
 }

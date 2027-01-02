@@ -1,3 +1,4 @@
+import { earned } from "../../game/pieces.ts"
 import { useCallback, useEffect, useState } from "react"
 import { SEATS, type Seat } from "../../game/rules.ts"
 import { cleanWords } from "../../game/words.ts"
@@ -7,6 +8,7 @@ export type Friend = {
   handle: string
   name: string
   seat: Seat
+  piece: string
   games: number
   wins: number
   state: "friend" | "asked_me" | "waiting"
@@ -40,6 +42,7 @@ function readFriend(row: Record<string, unknown>): Friend {
     handle: String(row.handle ?? ""),
     name: cleanWords(String(row.name ?? "")),
     seat: SEATS.find((seat) => seat === row.seat) ?? "gold",
+    piece: earned(row.piece, Number(row.wins) || 0),
     games: Number(row.games) || 0,
     wins: Number(row.wins) || 0,
     state: row.state === "friend" || row.state === "asked_me" ? row.state : "waiting",

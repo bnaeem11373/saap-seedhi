@@ -2,10 +2,13 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 import { RotateCcw, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
 import { buzz } from "@/game/buzz"
+import { newSeed } from "@/game/board"
+import { botCard } from "@/game/cards"
 import { fairInt, rollDie } from "@/game/die"
-import { initialState, lastRoll, reducer, turnKey } from "@/game/machine"
+import { initialState, isMoving, lastRoll, makesSound, modeOf, reducer, turnKey, type GameMode } from "@/game/machine"
 import { capName } from "@/game/names"
 import { DEFAULT_THEME, toTheme, type ThemeId } from "@/game/themes"
+import { earned } from "@/game/pieces"
 import { useFriends } from "@/lib/account/friends"
 import { resultFor } from "@/lib/account/profile"
 import { useAccount } from "@/lib/account/use-account"
@@ -30,6 +33,7 @@ type Memory = {
   exact: boolean
   name: string
   theme: ThemeId
+  kind: GameMode
 }
 
 function loadMemory(): Memory | null {
@@ -43,6 +47,7 @@ function loadMemory(): Memory | null {
       exact: parsed.exact !== false,
       name: typeof parsed.name === "string" ? capName(parsed.name) : "",
       theme: toTheme(parsed.theme),
+      kind: parsed.kind === "reloaded" ? "reloaded" : "classic",
     }
   } catch {
     return null
@@ -117,6 +122,7 @@ export function SaapSeedhi() {
   const [link, setLink] = useState<{ code: string; name: string; host: boolean } | null>(null)
   const [picking, setPicking] = useState(false)
   const [theme, setTheme] = useState<ThemeId>(() => loadMemory()?.theme ?? DEFAULT_THEME)
+  const [kind, setKind] = useState<GameMode>(() => loadMemory()?.kind ?? "classic")
   const { look, mode } = useLook(theme)
   const [booting, setBooting] = useState(true)
   const account = useAccount()
@@ -180,8 +186,8 @@ export function SaapSeedhi() {
 
   useEffect(() => {
     if (!ready) return
-    saveMemory({ wins: state.wins, sound, exact: state.exact, theme })
-  }, [ready, state.wins, state.exact, sound, theme])
+    saveMemory({ wins: state.wins, sound, exact: state.exact, theme, kind })
+  }, [ready, state.wins, state.exact, sound, theme, kind])
 
   const signedIn = profile !== null
   useEffect(() => {
@@ -198,9 +204,13 @@ export function SaapSeedhi() {
     if (account.returned) setPage("profile")
   }, [account.returned])
 
+  /** How many games the last winner has won, for the rim that a win can unlock. */
+  const [tally, setTally] = useState({ cue: 0, wins: 0 })
   useFinishedGame(state, (finished) => {
-    if (!profile) return
-    const won = resultFor(finished, (player) => player.name === profile.name)
+    const winner = finished.phase.type === "won" ? finished.players[finished.phase.who]?.name : undefined
+    const won = profile ? resultFor(finished, (player) => player.name === profile.name) : null
+    const total = won && profile ? profile.wins + 1 : winner ? (finished.wins[winner] ?? 0) : 0
+    setTally({ cue: finished.cues.at(-1)?.id ?? 0, wins: total })
     if (won !== null) void account.recordGame(won)
   })
 
@@ -213,7 +223,7 @@ export function SaapSeedhi() {
     if (profile) void account.save({ sound: !sound })
   }
 
-  const animating = state.phase.type === "rolling" || state.phase.type === "walking" || state.phase.type === "riding"
+  const animating = isMoving(state.phase)
 
   useEffect(() => {
     if (!animating) return
@@ -235,9 +245,10 @@ export function SaapSeedhi() {
     if (fresh.length === 0) return
     playedRef.current = state.cues[state.cues.length - 1]?.id ?? playedRef.current
     for (const cue of fresh) {
-      if (cue.kind === "note") continue
+      if (!makesSound(cue.kind)) continue
       if (sound) playCue(cue.kind, look)
       if (cue.kind === "snake" || cue.kind === "win") buzz(cue.kind)
+      if (cue.kind === "sent") buzz("snake")
     }
   }, [state.cues, sound, look])
 
@@ -262,7 +273,8 @@ export function SaapSeedhi() {
     if (state.phase.type !== "turn" || current?.kind !== "house") return
     const timer = window.setTimeout(() => {
       unlockAudio()
-      dispatch({ type: "roll", value: rollDie() })
+      const card = botCard(state)
+      dispatch(card ? { type: "play", ...card } : { type: "roll", value: rollDie() })
     }, 700)
     return () => window.clearTimeout(timer)
   }, [state.phase, state.current, current?.kind])
@@ -272,7 +284,8 @@ export function SaapSeedhi() {
       if (event.code !== "Space") return
       const target = event.target
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
-      if (!canRoll) return
+      // An open sheet has its own buttons to press.
+      if (!canRoll || document.querySelector('[role="dialog"]')) return
       event.preventDefault()
       unlockAudio()
       dispatch({ type: "roll", value: rollDie() })
@@ -282,6 +295,9 @@ export function SaapSeedhi() {
   }, [canRoll])
 
   const rolled = lastRoll(state)
+  const savePiece = (piece: string) => {
+    if (profile) void account.save({ piece: earned(piece, profile.wins) })
+  }
 
   if (booting) return <Splash look={look} mode={mode} onSkip={() => setBooting(false)} />
 
@@ -295,8 +311,15 @@ export function SaapSeedhi() {
         onTheme={pickTheme}
         sound={sound}
         onSound={toggleSound}
-        favorite={profile?.seat}
-        onResult={profile ? (won) => void account.recordGame(won) : undefined}
+        me={profile}
+        wins={profile ? profile.wins : (state.wins[link.name] ?? 0)}
+        kind={kind}
+        onKind={setKind}
+        onPiece={savePiece}
+        onResult={(won) => {
+          if (profile) void account.recordGame(won)
+          else if (won) dispatch({ type: "count", name: link.name })
+        }}
         onPlay={profile ? (game, won) => void account.playGame(game, won) : undefined}
         onLeave={() => {
           clearRoom()
@@ -306,6 +329,7 @@ export function SaapSeedhi() {
     )
   }
 
+  const people = state.players.flatMap((player, index) => (player.kind === "human" ? [index] : []))
   const tools = <SoundButton sound={sound} onToggle={toggleSound} />
 
   if (state.phase.type === "setup") {
@@ -351,8 +375,11 @@ export function SaapSeedhi() {
               nav={nav}
               initialPlayers={state.players}
               exact={state.exact}
+              kind={kind}
+              onKind={setKind}
               wins={state.wins}
               me={profile}
+              onPiece={savePiece}
               theme={theme}
               onTheme={pickTheme}
               onName={rememberName}
@@ -388,7 +415,7 @@ export function SaapSeedhi() {
                 if (profile && profile.exact !== exact) void account.save({ exact })
                 const first = fairInt(players.length)
                 starterRef.current = first
-                dispatch({ type: "start", players, exact, first })
+                dispatch({ type: "start", players, exact, first, mode: kind, seed: newSeed() })
               }}
             />
           )}
@@ -397,11 +424,16 @@ export function SaapSeedhi() {
     )
   }
 
-  const rematch = () => {
+  const again = (next: GameMode) => {
     const first = (starterRef.current + 1) % Math.max(1, state.players.length)
     starterRef.current = first
-    dispatch({ type: "rematch", first })
+    setKind(next)
+    dispatch({ type: "rematch", first, mode: next, seed: newSeed() })
   }
+  const rematch = () => again(modeOf(state))
+  const otherKind: GameMode = modeOf(state) === "classic" ? "reloaded" : "classic"
+  // On a shared phone these are the cards of whoever plays, and during a bot's turn of the next person.
+  const holder = people.find((index) => index >= state.current) ?? people[0]
   const roll = () => {
     unlockAudio()
     dispatch({ type: "roll", value: rollDie() })
@@ -420,6 +452,9 @@ export function SaapSeedhi() {
             ? { label: "Tap to roll", roll: true, onClick: roll }
             : { label: !animating && current?.kind === "house" ? "Bot rolling" : "Moving" }
       }
+      also={{ label: otherKind === "reloaded" ? "Play Reloaded" : "Play Classic", onClick: () => again(otherKind) }}
+      hand={holder === undefined ? undefined : { who: holder, live: canRoll && holder === state.current, onPlay: (card, target) => dispatch({ type: "play", card, target }) }}
+      winnerWins={tally.cue === state.cues.at(-1)?.id ? tally.wins : undefined}
       left={<LeaveButton onLeave={() => dispatch({ type: "setup" })} />}
       right={
         <>

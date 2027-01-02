@@ -1,36 +1,45 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { applyNet, isMyTurn, normalizeCode, parseWire, playSameRoll, playersFromPeers } from "./online.ts"
+import { makeBoard } from "./board.ts"
+import { SEATS } from "./rules.ts"
+import { applyNet, inOrder, isMyTurn, normalizeCode, parseWire, playSameRoll, playersFrom } from "./online.ts"
 import { initialState, lastRoll, reducer, turnKey, type GameState } from "./machine.ts"
 
 describe("online seats", () => {
-  it("orders players by id and caps the table at six", () => {
-    const players = playersFromPeers({ id: "c", name: "Cara" }, [
-      { id: "b", name: "Bo" },
-      { id: "a", name: "Ada" },
-      { id: "e", name: "Eli" },
-      { id: "d", name: "Dee" },
-      { id: "g", name: "Gus" },
-      { id: "f", name: "Fay" },
-    ])
+  it("lists the host first, then everyone by who came first, and caps the table at six", () => {
+    const others = ["Hana", "Bo", "Ada", "Eli", "Dee", "Gus"].map((name) => ({ id: name.toLowerCase(), name }))
+    // Cara came third, which only the host's list says.
+    const players = playersFrom(inOrder({ id: "c", name: "Cara" }, others, 2))
     assert.deepEqual(
       players.map((player) => player.name),
-      ["Ada", "Bo", "Cara", "Dee", "Eli", "Fay"],
+      ["Hana", "Bo", "Cara", "Ada", "Eli", "Dee"],
     )
-    assert.equal(players[0].id, "a")
-    assert.equal(players[0].seat, "gold")
     assert.equal(isMyTurn({ ...initialState(), phase: { type: "turn" }, players, current: 2 }, "c"), true)
-    assert.equal(isMyTurn({ ...initialState(), phase: { type: "turn" }, players, current: 2 }, "a"), false)
+    assert.equal(isMyTurn({ ...initialState(), phase: { type: "turn" }, players, current: 2 }, "bo"), false)
   })
 
-  it("keeps a chosen color and hands the next free color to a clash", () => {
-    const players = playersFromPeers({ id: "b", name: "Bo", seat: "coral" }, [
-      { id: "a", name: "Ada", seat: "coral" },
-      { id: "c", name: "Cara" },
-    ])
-    assert.equal(players.find((player) => player.name === "Ada")?.seat, "coral")
-    assert.equal(players.find((player) => player.name === "Bo")?.seat, "gold")
-    assert.equal(players.find((player) => player.name === "Cara")?.seat, "jade")
+  it("puts a guest last until the host has given them a place", () => {
+    assert.deepEqual(inOrder({ id: "c", name: "Cara" }, [{ id: "h", name: "Hana" }], -1).map((one) => one.name), ["Hana", "Cara"])
+  })
+
+  it("gives a color to whoever came first, and the next free one to a clash", () => {
+    const wish = (id: string, seat?: string) => ({ id, name: id, seat })
+    const seats = (...everyone: ReturnType<typeof wish>[]) => playersFrom(everyone).map((player) => player.seat)
+    assert.deepEqual(seats(wish("z", "coral"), wish("a", "coral"), wish("m")), ["coral", "gold", "jade"])
+    assert.deepEqual(seats(wish("z"), wish("a", "gold"), wish("m", "pink")), ["gold", "jade", "pink"])
+  })
+
+  it("never gives two players the same color, whatever they ask for", () => {
+    for (const first of SEATS) {
+      const players = playersFrom(Array.from({ length: 6 }, (_, index) => ({ id: `p${index}`, name: "P", seat: first })))
+      assert.equal(new Set(players.map((player) => player.seat)).size, 6)
+      assert.equal(players[0].seat, first)
+    }
+  })
+
+  it("keeps a player's piece and turns an unknown one into the letter", () => {
+    const pieces = playersFrom([{ id: "a", name: "A", piece: "camel.gold" }, { id: "b", name: "B", piece: "<svg>" }, { id: "c", name: "C" }])
+    assert.deepEqual(pieces.map((player) => player.piece), ["camel.gold", "letter", "letter"])
   })
 
   it("keeps a room code to four letters", () => {
@@ -42,7 +51,7 @@ describe("online sync", () => {
   it("shows a roll to someone still waiting on their turn", () => {
     const waiting = reducer(initialState(), {
       type: "start",
-      players: playersFromPeers({ id: "a", name: "Ada" }, [{ id: "b", name: "Bo" }]),
+      players: playersFrom([{ id: "a", name: "Ada" }, { id: "b", name: "Bo" }]),
       exact: true,
     })
     const applied = applyNet(waiting, 4, {
@@ -59,7 +68,7 @@ describe("online sync", () => {
   it("drops a motion older than the last one applied", () => {
     const settled = reducer(initialState(), {
       type: "start",
-      players: playersFromPeers({ id: "a", name: "Ada" }, [{ id: "b", name: "Bo" }]),
+      players: playersFrom([{ id: "a", name: "Ada" }, { id: "b", name: "Bo" }]),
       exact: true,
     })
     const ignored = applyNet(settled, 9, {
@@ -73,7 +82,7 @@ describe("online sync", () => {
   })
 
   it("does not rewind a piece that already glided further", () => {
-    const players = playersFromPeers({ id: "a", name: "Ada" }, [{ id: "b", name: "Bo" }])
+    const players = playersFrom([{ id: "a", name: "Ada" }, { id: "b", name: "Bo" }])
     const gliding = {
       ...initialState(),
       players,
@@ -99,7 +108,7 @@ describe("online sync", () => {
   it("rejects junk and accepts a roll request", () => {
     assert.equal(parseWire(null), null)
     assert.deepEqual(parseWire({ t: "roll" }), { t: "roll" })
-    const players = playersFromPeers({ id: "a", name: "Ada" }, [{ id: "b", name: "Bo" }])
+    const players = playersFrom([{ id: "a", name: "Ada" }, { id: "b", name: "Bo" }])
     const motion = parseWire({
       t: "motion",
       seq: 2,
@@ -121,7 +130,7 @@ describe("the die on every phone", () => {
   const begin = () =>
     reducer(initialState(), {
       type: "start",
-      players: playersFromPeers({ id: "a", name: "Ada" }, [{ id: "b", name: "Bo" }]),
+      players: playersFrom([{ id: "a", name: "Ada" }, { id: "b", name: "Bo" }]),
       exact: true,
     })
   const settle = (state: GameState) => {
@@ -175,7 +184,7 @@ describe("reactions", () => {
 describe("names", () => {
   it("keeps every name to 15 letters, also when two players share one", () => {
     const long = "Christopherson Junior"
-    const players = playersFromPeers({ id: "a", name: long }, [{ id: "b", name: long }])
+    const players = playersFrom([{ id: "a", name: long }, { id: "b", name: long }])
     const started = reducer(initialState(), { type: "start", players, exact: true })
     assert.deepEqual(
       started.players.map((player) => player.name),
@@ -187,7 +196,7 @@ describe("names", () => {
 
 describe("game number", () => {
   it("reaches every phone, survives the whole game and changes with a rematch", () => {
-    const players = playersFromPeers({ id: "a", name: "Ada" }, [{ id: "b", name: "Bo" }]).map((player) => ({ ...player, pos: 0 }))
+    const players = playersFrom([{ id: "a", name: "Ada" }, { id: "b", name: "Bo" }]).map((player) => ({ ...player, pos: 0 }))
     const host = reducer(initialState(), { type: "start", players, exact: true, game: "one" })
     const sent = parseWire(JSON.parse(JSON.stringify({ t: "state", seq: 1, state: host })))
     assert.ok(sent)
@@ -200,5 +209,52 @@ describe("game number", () => {
     }
     assert.equal(state.game, "one")
     assert.equal(reducer(state, { type: "rematch", game: "two" }).game, "two")
+  })
+})
+
+describe("Reloaded between phones", () => {
+  const players = playersFrom([{ id: "a", name: "Ada" }, { id: "b", name: "Bo" }])
+  const started = () => reducer(initialState(), { type: "start", players, exact: true, mode: "reloaded", seed: 77 })
+  const wire = (msg: unknown) => parseWire(JSON.parse(JSON.stringify(msg)))
+
+  it("sends the board and the cards with the game", () => {
+    const host = started()
+    const sent = wire({ t: "state", seq: 1, state: host })
+    assert.ok(sent)
+    const guest = applyNet(initialState(), 0, sent)!.state
+    assert.deepEqual(guest.board, host.board)
+    assert.deepEqual(guest.players, host.players)
+  })
+
+  it("makes the same board from the number alone when the full message got lost", () => {
+    const host = reducer(started(), { type: "roll", value: 4 })
+    const sent = wire({ t: "motion", seq: 2, players: host.players, phase: host.phase, banner: host.banner, seed: host.seed })
+    const guest = applyNet(initialState(), 0, sent!)!.state
+    assert.deepEqual(guest.board, makeBoard(77))
+  })
+
+  it("goes back to the classic board when the host does", () => {
+    const sent = wire({ t: "motion", seq: 2, players, phase: { type: "rolling", value: 2, elapsed: 0 }, banner: "" })
+    assert.equal(applyNet(started(), 0, sent!)!.state.board, undefined)
+  })
+
+  it("drops a broken board instead of drawing it", () => {
+    for (const board of [{}, { links: "x", stars: [] }, { links: [[5, 5, 0]], stars: [] }, { links: [[5, 400, 0]], stars: [1] }, 7]) {
+      const sent = wire({ t: "state", seq: 1, state: { ...started(), board } })
+      assert.equal(sent?.t === "state" ? sent.state.board : "none", undefined)
+    }
+  })
+
+  it("only takes cards that exist", () => {
+    assert.deepEqual(wire({ t: "play", turn: "0:1", card: "swap", target: 1 }), { t: "play", turn: "0:1", card: "swap", target: 1 })
+    assert.deepEqual(wire({ t: "play", turn: "0:1", card: "twice", target: "1" }), { t: "play", turn: "0:1", card: "twice", target: undefined })
+    assert.equal(wire({ t: "play", turn: "0:1", card: "bomb" }), null)
+    assert.equal(wire({ t: "play", card: "swap" }), null)
+  })
+
+  it("lets a card that is showing run on instead of jumping back", () => {
+    const state: GameState = { ...started(), phase: { type: "card", who: 0, card: "twice", why: "played", moves: [], t: 0.6 } }
+    const sent = wire({ t: "motion", seq: 3, players: state.players, phase: { ...state.phase, t: 0.4 }, banner: "", seed: 77 })
+    assert.equal(applyNet(state, 0, sent!), null)
   })
 })
