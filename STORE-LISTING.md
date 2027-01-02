@@ -88,4 +88,4 @@ Paste this, and give the test login in the review form, never here:
 - Sign in with Apple next to Google, for the iPhone version. Apple asks for it (guideline 4.8) and it needs a developer account.
 - An iPhone and Android build of the app. Apple turns down apps that only open a website (guideline 4.2).
 - Google Play: 12 testers for 14 days if the developer account is new and personal.
-- Somebody who reads new reports every day. They are emailed to the contact address once a day when there are any. Set `handled` in the table `safety_reports` in Supabase when done, and delete the email within 6 months.
+- Somebody who reads new reports every day. They are in the table `safety_reports` in Supabase. Set `handled` when done.
