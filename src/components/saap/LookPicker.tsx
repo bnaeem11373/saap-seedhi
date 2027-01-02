@@ -32,14 +32,14 @@ export function Sheet({ title, onClose, children }: { title: string; onClose?: (
     <div className="sheet-back" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} className="sheet" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-2xl">{title}</h2>
+          <h2 className="min-w-0 text-2xl [overflow-wrap:anywhere]">{title}</h2>
           {onClose ? (
             <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
               <X size={18} />
             </button>
           ) : null}
         </div>
-        {children}
+        <div className="sheet-body">{children}</div>
       </div>
     </div>
   )
