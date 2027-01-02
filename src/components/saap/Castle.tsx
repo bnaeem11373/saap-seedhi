@@ -191,3 +191,22 @@ export function IronHeads({ links }: { links: Link[] }) {
 
 /** A small keep on the last square. */
 export const KEEP = "M14 76V44l-4-4V28h7v6h6v-6h7v12l-4 4v6h22v-6l-4-4V28h7v6h6v-6h7v12l-4 4v32H46V64q-5-8-10 0v12z"
+
+/** A faint green light on the squares, a little stronger in the middle and along the edge. */
+export function IronGlow() {
+  return (
+    <>
+      <defs>
+        <radialGradient id="iron-glow">
+          <stop offset="0" stopColor="var(--board-glow)" stopOpacity="0.15" />
+          <stop offset="0.6" stopColor="var(--board-glow)" stopOpacity="0.05" />
+          <stop offset="1" stopColor="var(--board-glow)" stopOpacity="0.02" />
+        </radialGradient>
+      </defs>
+      <rect x="18" y="18" width="960" height="960" fill="url(#iron-glow)" />
+      {Array.from({ length: 14 }, (_, step) => 4 + step * 5).map((width) => (
+        <rect key={width} x={18 + width / 2} y={18 + width / 2} width={960 - width} height={960 - width} fill="none" stroke="var(--board-glow)" strokeWidth={width} strokeOpacity="0.013" />
+      ))}
+    </>
+  )
+}

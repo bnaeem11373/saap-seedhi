@@ -36,8 +36,10 @@ export interface PeerInfo {
   name: string;
   /** Chosen piece color, when this peer has claimed one. */
   seat?: string;
-  /** What their piece looks like. Missing from a phone that still runs the version before pieces. */
+  /** What their piece looks like. */
   piece?: string;
+  /** Which version of the rules their page has. Missing from older ones. Only the host knows it. */
+  rules?: number;
   connectionState: RTCPeerConnectionState;
   /** Selected local ICE candidate type: host | srflx | prflx | relay. */
   candidateType: string | null;

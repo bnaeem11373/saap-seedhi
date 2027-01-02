@@ -19,10 +19,11 @@ export function Switch({ label, note, on, disabled, onChange }: { label: string;
   )
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** Without onClose it stays until one of its own buttons is used. */
+export function Sheet({ title, onClose, children }: { title: string; onClose?: () => void; children: ReactNode }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose()
+      if (event.key === "Escape") onClose?.()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
@@ -32,9 +33,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <div role="dialog" aria-modal="true" aria-label={title} className="sheet" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-2xl">{title}</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
-            <X size={18} />
-          </button>
+          {onClose ? (
+            <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+              <X size={18} />
+            </button>
+          ) : null}
         </div>
         {children}
       </div>

@@ -24,8 +24,8 @@ const RELAY_RETRY_MS = 5 * 60_000
 /** A voice call that hasn't connected after this long is placed again. */
 const CALL_WAIT_MS = 12_000
 
-/** The color and the piece a player wants. */
-export type Dress = { seat?: string; piece?: string }
+/** The color and the piece a player wants, and which version of the rules their page has. */
+export type Dress = { seat?: string; piece?: string; rules?: number }
 
 type Envelope =
   | ({ t: "hello"; id: string; name: string; n?: string } & Dress)
@@ -530,7 +530,7 @@ export class PeerMesh {
   private listedPeers() {
     const map = new Map<string, PeerInfo>()
     for (const [id, info] of this.far) {
-      map.set(id, { id, name: info.name, seat: info.seat, piece: info.piece, connectionState: "connected", candidateType: null, rttMs: null })
+      map.set(id, { id, name: info.name, seat: info.seat, piece: info.piece, rules: info.rules, connectionState: "connected", candidateType: null, rttMs: null })
     }
     for (const [id, link] of this.links) {
       const viaRelay = this.far.get(id)
@@ -539,6 +539,7 @@ export class PeerMesh {
         name: link.name || viaRelay?.name || "Player",
         seat: viaRelay?.seat,
         piece: viaRelay?.piece,
+        rules: viaRelay?.rules,
         connectionState: link.state === "connected" || viaRelay ? "connected" : link.state,
         candidateType: null,
         rttMs: null,
@@ -563,15 +564,15 @@ export class PeerMesh {
     this.onData(from, msg)
   }
 
-  private noteFar(id: string, name: string, { seat, piece }: Dress) {
+  private noteFar(id: string, name: string, { seat, piece, rules }: Dress) {
     if (!id || id === this.opts.selfId) return
     if (this.barred.has(id)) {
       if (this.opts.host) this.publish({ t: "out", id, n: this.nonce() })
       return
     }
     const prev = this.far.get(id)
-    const next = { name: name || prev?.name || "Player", seat: seat || prev?.seat, piece: piece || prev?.piece }
-    const same = prev?.name === next.name && prev?.seat === next.seat && prev?.piece === next.piece
+    const next = { name: name || prev?.name || "Player", seat: seat || prev?.seat, piece: piece || prev?.piece, rules: rules || prev?.rules }
+    const same = prev?.name === next.name && prev?.seat === next.seat && prev?.piece === next.piece && prev?.rules === next.rules
     this.far.set(id, next)
     const link = this.links.get(id)
     if (link && link.state !== "connected") {

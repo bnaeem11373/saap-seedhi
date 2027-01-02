@@ -1,7 +1,7 @@
 import { memo } from "react"
 import type { Look } from "@/game/themes"
 import { cellSize, ladderDraw, layoutOf, porchPoint, snakeCurve, squareCenter, squareOrigin, type Board as BoardPlan, type Layout, type Point, type Seat } from "@/game/rules"
-import { IronHeads, IronSnakes, KEEP } from "./Castle"
+import { IronGlow, IronHeads, IronSnakes, KEEP } from "./Castle"
 import { CatTree, LongCatFaces, LongCats, PIECE_EARS } from "./Cats"
 import { CoinArt } from "./Coin"
 import type { Mover, Sent } from "./motion"
@@ -50,6 +50,9 @@ const DARK_SQUARES = SQUARES.filter((n) => {
 /** Land on one of these to get a card. */
 const STAR = "M0-28 7.600-9.500 27-8.500 12 4 17 23 0 12.500-17 23-12 4-27-8.500-7.600-9.500z"
 
+/** The edge of the board and of the strip where everyone starts. */
+const FRAME = "M19.500 19.500h957v957h-957zM19.500 987.500h957v41h-957z"
+
 /** Everything that never moves, so a moving piece does not redraw it. */
 const Ground = memo(function Ground({ look, layout }: { look: Look; layout: Layout }) {
   const cats = look === "ragdoll"
@@ -59,8 +62,10 @@ const Ground = memo(function Ground({ look, layout }: { look: Look; layout: Layo
   const snakes = links.filter((link) => link.kind === "snake")
   return (
     <>
+      {iron ? [8, 14, 20, 27, 35, 44].map((width) => <path key={width} d={FRAME} fill="none" stroke="var(--board-glow)" strokeWidth={width} strokeOpacity="0.028" strokeLinejoin="round" />) : null}
       <rect x="18" y="18" width="960" height="960" rx="14" fill="var(--b1)" />
       <path d={DARK_SQUARES} fill="var(--b2)" />
+      {iron ? <IronGlow /> : null}
       <rect x={goal.x} y={goal.y} width={CELL} height={CELL} fill="var(--b-goal)" />
       {iron ? <path d={KEEP} transform={`translate(${goal.x + 21} ${goal.y + 20}) scale(0.9)`} fill="var(--b-goal-ink)" opacity="0.8" /> : null}
       {stars.map((n) => {
@@ -119,7 +124,7 @@ const Ground = memo(function Ground({ look, layout }: { look: Look; layout: Layo
         )
       })}
       <rect x="18" y="986" width="960" height="44" rx="14" fill="var(--b1)" />
-      {iron ? <path d="M19.500 19.500h957v957h-957zM19.500 987.500h957v41h-957z" fill="none" stroke="var(--rail)" strokeWidth="3" strokeLinejoin="round" /> : null}
+      {iron ? <path d={FRAME} fill="none" stroke="var(--rail)" strokeWidth="3" strokeLinejoin="round" /> : null}
       <text x="36" y="1017" fill="var(--b-num)" fontFamily="var(--font-sans)" fontSize="25" fontWeight="600">
         Start
       </text>

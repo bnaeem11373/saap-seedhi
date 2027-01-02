@@ -2,14 +2,15 @@ import type { Style } from "@/game/pieces"
 
 /**
  * One shape of a figure, drawn in a circle with a radius of 22. "ink" is the figure, "cut" shows the coin through it.
- * With a width it is a line, without one it is filled.
+ * With a width it is a line, without one it is filled. A few parts have a color of their own.
  */
-type Part = { d: string; cut?: true; w?: number; turn?: number }
+type Part = { d: string; cut?: true; w?: number; turn?: number; color?: string; size?: number }
 
 const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`
 const oval = (x: number, y: number, rx: number, ry: number) => `M${x - rx} ${y}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0z`
 const ink = (d: string, w?: number, turn?: number): Part => ({ d, w, turn })
 const cut = (d: string, w?: number, turn?: number): Part => ({ d, cut: true, w, turn })
+const tint = (color: string, d: string, w?: number): Part => ({ d, w, color })
 /** A filled shape with a thin gap around it, so it stands apart from what is behind it. */
 const over = (d: string, gap = 3): Part[] => [cut(d, gap), ink(d)]
 
@@ -26,6 +27,20 @@ const points = Array.from({ length: 10 }, (_, i) => at(-Math.PI / 2 + (i * Math.
 const fan = Array.from({ length: 7 }, (_, i) => at(Math.PI + (i * Math.PI) / 6, 15.5, 3))
 
 export const FIGURES: Record<Exclude<Style, "letter">, Part[]> = {
+  mask: [
+    ink("M0-24Q-19-22-20 0Q-20 13-14 20Q0 26 14 20Q20 13 20 0Q19-22 0-24z"),
+    tint("#1f8a4f", "M0-21.500Q-16.500-19.500-17.500 0Q-17.500 11.500-12.500 17.500Q0 23 12.500 17.500Q17.500 11.500 17.500 0Q16.500-19.500 0-21.500z"),
+    tint("#125c34", "M0-21.500V21Q7 21 12.500 17.500Q17.500 11.500 17.500 0Q16.500-19.500 0-21.500z"),
+    tint("#07130d", "M0-15.500Q-12-13-12.500 0Q-12.500 11-7.500 18Q0 20.500 7.500 18Q12.500 11 12.500 0Q12-13 0-15.500z"),
+    tint("#c3cecb", "M0-12.500L-10.500-7.500V4L-6 15.500H6L10.500 4V-7.500z"),
+    tint("#94a29e", "M0-12.500V15.500H6L10.500 4V-7.500z"),
+    tint("#07130d", "M-9.300-5.200L-1.500-2.300L-2.400 2.600H-7.800L-9.300-.3zM9.300-5.200L1.500-2.300L2.400 2.600H7.800L9.300-.3z"),
+    // The eyes light up in the player's color, as the hood hides most of the coin.
+    cut("M-7.800-2.700L-2.900-.9L-3.400 1.200H-7zM7.800-2.700L2.900-.9L3.400 1.200H7z"),
+    tint("#5f6e6a", "M0-12V-3M-10 4.500L-3.500 6.500M10 4.500L3.500 6.500", 1.1),
+    tint("#07130d", "M-4 8.500V13M-1.350 8.500V13M1.350 8.500V13M4 8.500V13", 1.5),
+    tint("#5f6e6a", dot(-7.6, -6.6, 0.9) + dot(7.6, -6.6, 0.9) + dot(-4, -9, 0.9) + dot(4, -9, 0.9) + dot(-7, 9, 0.9) + dot(7, 9, 0.9)),
+  ].map((part) => ({ ...part, size: 0.86 })),
   rickshaw: [
     ink("M-20 8V-5Q-19-16-9-16H5Q12-16 15-7L20 2V8z"),
     cut("M-15-3V-5Q-15-11-9-11H-4V-3zM1-11H4.500Q8-11 10-5.500L11-3H1z"),

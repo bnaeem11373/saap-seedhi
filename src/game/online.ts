@@ -6,6 +6,9 @@ import { makeBoard, readBoard } from "./board.ts"
 import { makesSound, reducer, type GameMode, type GameState, type Phase, type Player, type SoundKind } from "./machine.ts"
 import { cleanPiece } from "./pieces.ts"
 
+/** Goes up when phones with an older page open could no longer follow a Reloaded game. 2 is the Nope card. */
+export const RULES_VERSION = 2
+
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 /** The code is also the key that room messages are scrambled with, so it must not be guessable from earlier ones. */
@@ -72,6 +75,8 @@ export type Wire =
   | { t: "roll"; turn?: string }
   /** A guest plays a power card. target is the place in the list of players. */
   | { t: "play"; turn: string; card: Card; target?: number }
+  /** A guest with a Nope says whether they use it on the card that was just played. */
+  | { t: "answer"; turn: string; nope: boolean }
   /** What the host has picked while everyone waits for the start. */
   | { t: "lobby"; mode: GameMode }
   /** A guest who just opened the page asks for the game as it stands. */
@@ -98,6 +103,7 @@ export function parseWire(data: unknown): Wire | null {
     card?: unknown
     target?: unknown
     mode?: unknown
+    nope?: unknown
     seed?: unknown
   }
   if (msg.t === "roll") return typeof msg.turn === "string" ? { t: "roll", turn: msg.turn } : { t: "roll" }
@@ -107,6 +113,7 @@ export function parseWire(data: unknown): Wire | null {
     const card = toCard(msg.card)
     return card && typeof msg.turn === "string" ? { t: "play", turn: msg.turn, card, target: typeof msg.target === "number" ? msg.target : undefined } : null
   }
+  if (msg.t === "answer") return typeof msg.turn === "string" ? { t: "answer", turn: msg.turn, nope: msg.nope === true } : null
   if (msg.t === "react") {
     const emoji = REACTIONS.find((item) => item === msg.emoji)
     return emoji && typeof msg.id === "string" && typeof msg.by === "string" ? { t: "react", id: msg.id, by: msg.by, emoji } : null

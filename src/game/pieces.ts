@@ -1,6 +1,7 @@
-/** The letter is what everyone starts with. The other 25 are free to pick. */
+/** The letter is what everyone starts with. The other 26 are free to pick. */
 export const STYLES = [
   { id: "letter", name: "My letter" },
+  { id: "mask", name: "Iron mask" },
   { id: "rickshaw", name: "Rickshaw" },
   { id: "truck", name: "Truck" },
   { id: "scooter", name: "Scooter" },

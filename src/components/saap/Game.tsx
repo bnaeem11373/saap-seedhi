@@ -3,7 +3,7 @@ import { RotateCcw, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
 import { buzz } from "@/game/buzz"
 import { newSeed } from "@/game/board"
-import { botCard } from "@/game/cards"
+import { botCard, botStops } from "@/game/cards"
 import { fairInt, rollDie } from "@/game/die"
 import { initialState, isMoving, lastRoll, makesSound, modeOf, reducer, turnKey, type GameMode } from "@/game/machine"
 import { capName } from "@/game/names"
@@ -270,6 +270,10 @@ export function SaapSeedhi() {
 
   const current = state.players[state.current]
   const canRoll = state.phase.type === "turn" && current?.kind === "human"
+  // Bots answer first. People then get asked one after the other, as they share the phone.
+  const waiting = state.phase.type === "ask" ? state.phase.waiting : []
+  const bot = waiting.find((index) => state.players[index]?.kind === "house")
+  const asker = bot === undefined ? waiting[0] : undefined
 
   // On a shared phone everyone is watching already. Buzz only for someone playing alone against bots.
   const myTurn = canRoll && state.players.filter((player) => player.kind === "human").length === 1 ? turnKey(state) : null
@@ -286,6 +290,16 @@ export function SaapSeedhi() {
     }, 700)
     return () => window.clearTimeout(timer)
   }, [state.phase, state.current, current?.kind])
+
+  useEffect(() => {
+    if (bot === undefined) return
+    const timer = window.setTimeout(() => dispatch({ type: "answer", who: bot, nope: botStops(state, bot) }), 1100)
+    return () => window.clearTimeout(timer)
+  }, [state.phase, bot])
+
+  useEffect(() => {
+    if (asker !== undefined) buzz("turn")
+  }, [asker])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -458,10 +472,11 @@ export function SaapSeedhi() {
           ? { label: "Rematch", onClick: rematch }
           : canRoll
             ? { label: "Tap to roll", roll: true, onClick: roll }
-            : { label: !animating && current?.kind === "house" ? "Bot rolling" : "Moving" }
+            : { label: waiting.length > 0 ? "Waiting" : !animating && current?.kind === "house" ? "Bot rolling" : "Moving" }
       }
       also={{ label: otherKind === "reloaded" ? "Play Reloaded" : "Play Classic", onClick: () => again(otherKind) }}
       hand={holder === undefined ? undefined : { who: holder, live: canRoll && holder === state.current, onPlay: (card, target) => dispatch({ type: "play", card, target }) }}
+      nope={asker === undefined ? undefined : { who: asker, named: people.length > 1, onAnswer: (yes) => dispatch({ type: "answer", who: asker, nope: yes }) }}
       winnerWins={tally.cue === state.cues.at(-1)?.id ? tally.wins : undefined}
       left={<LeaveButton onLeave={() => dispatch({ type: "setup" })} />}
       right={

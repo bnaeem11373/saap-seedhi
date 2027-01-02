@@ -388,6 +388,7 @@
   --tongue: #e5766a;
   --glow: #c6ff8a;
   --bolt: #e6ffe0;
+  --board-glow: #4dffa0;
   --sky-1: #050b09;
   --sky-2: #1f7a4b;
   --peaks: #0f3324;
@@ -2112,6 +2113,29 @@ button.score-dot::after {
   overflow-wrap: anywhere;
 }
 
+/* Stays until everyone with a Nope has answered. */
+.card-pop[data-why="ask"] {
+  animation: none;
+}
+
+.card-pop .card-pop-wait {
+  margin-top: -1cqmin;
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+.nope-ask {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.nope-ask .card-face {
+  flex: none;
+  width: 4.6rem;
+}
+
 .card-pop[data-moves] {
   animation-name: card-pop-go;
 }
@@ -2347,6 +2371,11 @@ button.score-dot::after {
 [data-look="doomsday"] body,
 [data-look="doomsday"] .shell {
   background-image: radial-gradient(120% 55% at 50% 0, rgb(40 128 80 / 0.28), transparent 75%);
+}
+
+/* The glow reaches a little past the board. */
+[data-look="doomsday"] .board-frame svg {
+  overflow: visible;
 }
 
 [data-look="doomsday"] .die-flat {

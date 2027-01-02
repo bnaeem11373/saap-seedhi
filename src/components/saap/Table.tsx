@@ -9,7 +9,7 @@ import { Coin } from "./Coin"
 import { Dice } from "./Dice"
 import { FitText } from "./fit"
 import { moversOf, sentSnake } from "./motion"
-import { CardPop, Hand } from "./PowerCards"
+import { CardPop, Hand, NopeSheet } from "./PowerCards"
 import { ReactionLayer, type Shown } from "./Reactions"
 import { TapSwitch, isMine, useStepTouch } from "./touch"
 import { WinPop } from "./WinPop"
@@ -25,6 +25,8 @@ type Props = {
   also?: { label: string; onClick: () => void }
   /** Reloaded: whose cards are shown, and whether they can be played from this phone right now. */
   hand?: { who: number; live: boolean; onPlay: (card: Card, target?: number) => void }
+  /** Reloaded: the player at this phone who can stop the card that was just played. */
+  nope?: { who: number; named: boolean; seconds?: number | null; onAnswer: (nope: boolean) => void }
   /** How many games the winner has won by now, when this phone knows it. */
   winnerWins?: number
   selfId?: string
@@ -42,7 +44,7 @@ function news(state: GameState): string {
   return "First to 100 wins"
 }
 
-export function Table({ state, look, shake, die, action, also, hand, winnerWins, selfId, left, right, others, reactions = [] }: Props) {
+export function Table({ state, look, shake, die, action, also, hand, nope, winnerWins, selfId, left, right, others, reactions = [] }: Props) {
   const won = state.phase.type === "won"
   const active = state.phase.type === "won" ? state.phase.who : state.current
   const player = state.players[active]
@@ -104,7 +106,7 @@ export function Table({ state, look, shake, die, action, also, hand, winnerWins,
           <Board players={state.players} active={active} movers={moversOf(state)} sent={sentSnake(state)} plan={state.board} shake={shake} champion={won} look={look} />
           <ReactionLayer shown={reactions} />
           {won && player ? <WinPop seat={player.seat} name={player.name} piece={player.piece} /> : null}
-          {state.phase.type === "card" ? <CardPop state={state} /> : null}
+          {state.phase.type === "card" || state.phase.type === "ask" ? <CardPop state={state} /> : null}
         </div>
         <section className="dock">
           <div className="dock-words">
@@ -144,6 +146,7 @@ export function Table({ state, look, shake, die, action, also, hand, winnerWins,
           </div>
         </section>
       </div>
+      {nope ? <NopeSheet key={state.cues.at(-1)?.id} state={state} {...nope} /> : null}
     </main>
   )
 }

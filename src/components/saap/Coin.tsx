@@ -58,12 +58,12 @@ type FigureProps = { style: Exclude<Style, "letter">; color: string; ink: string
 
 function FigureParts({ style, color, ink }: FigureProps) {
   return FIGURES[style].map((part, index) => {
-    const tone = part.cut ? color : ink
+    const tone = part.color ?? (part.cut ? color : ink)
     return (
       <path
         key={index}
         d={part.d}
-        transform={part.turn ? `rotate(${part.turn})` : undefined}
+        transform={part.turn ? `rotate(${part.turn})` : part.size ? `scale(${part.size})` : undefined}
         fill={part.w ? "none" : tone}
         stroke={part.w ? tone : undefined}
         strokeWidth={part.w}

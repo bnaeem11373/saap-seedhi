@@ -353,6 +353,18 @@ function sound(kind: SoundKind, look?: Look) {
     tone(2093, 0.24, 0.3, "triangle", 0.045)
     return
   }
+  // Someone has to decide: two notes that end like a question.
+  if (kind === "ask") {
+    tone(659, 0, 0.12, "triangle", 0.05)
+    tone(988, 0.15, 0.26, "triangle", 0.05)
+    return
+  }
+  // "Nuh-uh."
+  if (kind === "nope") {
+    glide(523, 466, 0, 0.16, "square", 0.03)
+    glide(415, 330, 0.24, 0.34, "square", 0.034)
+    return
+  }
   if (kind === "twice") {
     for (const at of [0, 0.22]) {
       tone(523, at, 0.08, "triangle", 0.06)

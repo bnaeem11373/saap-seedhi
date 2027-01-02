@@ -31,8 +31,8 @@ Description:
 The snakes and ladders you grew up with, with several hand-drawn looks to pick from.
 
 - Classic: the board you know
-- Reloaded: a new board every game, and power cards to swap places, roll twice, block a snake or send one after a friend
-- 25 free pieces in 12 colors, with silver, gold and diamond rims to win
+- Reloaded: a new board every game, and power cards to swap places, roll twice, block a snake, send one after a friend, or say nope to a card
+- 26 free pieces in 12 colors, with silver, gold and diamond rims to win
 - One phone: pass it around
 - Online: share a code or a link, and talk while you play
 - Up to 6 players

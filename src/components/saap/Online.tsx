@@ -3,11 +3,12 @@ import { ChevronLeft, Ellipsis, Mic, MicOff, Volume2, VolumeX } from "lucide-rea
 import { playCue, unlockAudio } from "@/game/audio"
 import { newSeed } from "@/game/board"
 import { buzz } from "@/game/buzz"
-import { botCard, canPlay, drawCard, type Card } from "@/game/cards"
+import { botCard, botStops, canPlay, drawCard, type Card } from "@/game/cards"
 import { fairInt, rollDie } from "@/game/die"
 import { NAME_MAX, capName } from "@/game/names"
 import { initialState, isMoving, lastRoll, makesSound, modeOf, reducer, turnKey, type GameMode, type GameState, type Player } from "@/game/machine"
 import {
+  RULES_VERSION,
   applyNet,
   hideNames,
   inOrder,
@@ -44,6 +45,8 @@ import { Table } from "./Table"
 /** Someone who hasn't rolled by then gets rolled for, so one person can't hold up the game. */
 const TURN_SECONDS = 20
 const WARN_SECONDS = 10
+/** Someone with a Nope who has not answered by then lets the card happen. */
+const NOPE_SECONDS = 10
 /** How long a tap waits for the host before the player may tap again. */
 const ASK_MS = 3000
 const REACT_GAP_MS = 400
@@ -193,6 +196,7 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
   const lookRef = useRef(splitTheme(theme).look)
   const [netRoll, setNetRoll] = useState({ id: 0, value: 1 })
   const [asked, setAsked] = useState<{ turn: string; card?: boolean } | null>(null)
+  const [answered, setAnswered] = useState<string | null>(null)
   const reactions = useReactions()
   const reactedRef = useRef(0)
   const syncedRef = useRef(new Set<string>())
@@ -202,7 +206,7 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
     if (me && !dressedRef.current) setDress({ seat: me.seat, piece: me.piece })
   }, [me?.seat, me?.piece])
   const piece = earned(dress.piece, wins)
-  useEffect(() => net.setDress({ seat: dress.seat, piece }), [net.setDress, dress.seat, piece])
+  useEffect(() => net.setDress({ seat: dress.seat, piece, rules: RULES_VERSION }), [net.setDress, dress.seat, piece])
 
   useFinishedGame(state, (finished) => {
     const won = resultFor(finished, (player) => player.id === net.selfId)
@@ -247,7 +251,7 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
     return () => cancelAnimationFrame(frame)
   }, [animating, host])
 
-  const commitKey = `${state.phase.type}:${state.current}:${state.banner}:${state.players.map((player) => `${player.pos}${player.kind}`).join(".")}:${state.cues.at(-1)?.id ?? 0}`
+  const commitKey = `${state.phase.type}:${state.current}:${state.banner}:${state.players.map((player) => `${player.pos}${player.kind}`).join(".")}:${state.cues.at(-1)?.id ?? 0}:${state.phase.type === "ask" ? state.phase.waiting.join() : ""}`
 
   useEffect(() => {
     if (!host) return
@@ -314,6 +318,12 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
           if (msg.turn === turnKey(now) && player?.id === from && player.kind === "human" && canPlay(now)) {
             dispatch({ type: "play", card: msg.card, target: msg.target })
           }
+          return
+        }
+        if (msg.t === "answer") {
+          const now = stateRef.current
+          const who = now.players.findIndex((player) => player.id === from && player.kind === "human")
+          if (who >= 0 && msg.turn === turnKey(now)) dispatch({ type: "answer", who, nope: msg.nope })
           return
         }
         if (msg.t !== "roll" || (msg.turn !== undefined && msg.turn !== turnKey(stateRef.current))) return
@@ -386,6 +396,24 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
     return () => window.clearTimeout(timer)
   }, [host, state.phase, state.current, current?.kind])
 
+  const ask = state.phase.type === "ask" ? turnKey(state) : null
+  useEffect(() => {
+    const phase = state.phase
+    if (!host || phase.type !== "ask") return
+    const bot = phase.waiting.find((index) => state.players[index]?.kind === "house")
+    if (bot === undefined) return
+    const timer = window.setTimeout(() => dispatch({ type: "answer", who: bot, nope: botStops(state, bot) }), 1100)
+    return () => window.clearTimeout(timer)
+  }, [host, state.phase])
+  useEffect(() => {
+    if (!host || !ask) return
+    const timer = window.setTimeout(() => {
+      const now = stateRef.current
+      if (now.phase.type !== "ask" || turnKey(now) !== ask) return
+      for (const who of now.phase.waiting) dispatch({ type: "answer", who, nope: false })
+    }, NOPE_SECONDS * 1000)
+    return () => window.clearTimeout(timer)
+  }, [host, ask])
 
   const seenLive = useRef(new Set<string>())
   useEffect(() => {
@@ -430,9 +458,9 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
   useEffect(() => {
     if (host && lobby && room) net.send({ t: "lobby", mode: kind } satisfies Wire)
   }, [host, lobby, room, kind, net.send])
-  /** A phone that still has the page open from before Reloaded can't show its boards. It sends no piece. */
-  const old = connected.find((peer) => peer.piece === undefined)
-  // Everyone is without one for a moment after they connect.
+  /** A phone that still has an older page open can't follow a Reloaded game with the cards of today. */
+  const old = connected.find((peer) => (peer.rules ?? 0) < RULES_VERSION)
+  // Everyone is without a version for a moment after they connect.
   const [stale, setStale] = useState(false)
   useEffect(() => {
     setStale(false)
@@ -462,7 +490,10 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
   const rolled = host ? lastRoll(state) : netRoll
 
   const turn = state.phase.type === "turn" && current?.kind === "human" ? turnKey(state) : null
-  const secondsLeft = useSecondsLeft(turn)
+  const secondsLeft = useSecondsLeft(turn, TURN_SECONDS)
+  const nopeLeft = useSecondsLeft(ask, NOPE_SECONDS)
+  const myPlace = state.players.findIndex((player) => player.id === net.selfId && player.kind === "human")
+  const mayStop = ask !== null && ask !== answered && state.phase.type === "ask" && state.phase.waiting.includes(myPlace)
 
   useEffect(() => {
     if (!host || !turn) return
@@ -486,6 +517,16 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
   }, [turn])
   const asking = asked !== null && asked.turn === turn
 
+  useEffect(() => {
+    if (mayStop) buzz("turn")
+  }, [mayStop])
+  // If the host never got the answer, the question comes back.
+  useEffect(() => {
+    if (!answered) return
+    const timer = window.setTimeout(() => setAnswered(null), ASK_MS)
+    return () => window.clearTimeout(timer)
+  }, [answered])
+
   const start = () => {
     if (!host || roster.length < 2) return
     const players: Player[] = roster.map((player) => ({ ...player, kind: "human", pos: 0 }))
@@ -503,6 +544,17 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
     if (!mine || !turn || asking) return
     setAsked({ turn, card: true })
     net.send({ t: "play", turn, card, target } satisfies Wire)
+  }
+
+  const answer = (nope: boolean) => {
+    unlockAudio()
+    if (!mayStop || !ask) return
+    if (host) {
+      dispatch({ type: "answer", who: myPlace, nope })
+      return
+    }
+    setAnswered(ask)
+    net.send({ t: "answer", turn: ask, nope } satisfies Wire)
   }
 
   const roll = () => {
@@ -579,8 +631,8 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
   }
 
   if (lobby) {
-    const myPlace = roster.findIndex((player) => player.id === net.selfId)
-    const taken = (seat: Seat) => roster.slice(0, Math.max(0, myPlace)).some((player) => player.seat === seat)
+    const before = roster.findIndex((player) => player.id === net.selfId)
+    const taken = (seat: Seat) => roster.slice(0, Math.max(0, before)).some((player) => player.seat === seat)
     return (
       <main className="shell">
         <div className="screen screen-plain">
@@ -704,6 +756,7 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
       }
       also={host && !(otherKind === "reloaded" && old) ? { label: otherKind === "reloaded" ? "Play Reloaded" : "Play Classic", onClick: () => again(otherKind) } : undefined}
       hand={seat < 0 ? undefined : { who: seat, live: mine && !asking, onPlay: play }}
+      nope={mayStop ? { who: myPlace, named: false, seconds: nopeLeft, onAnswer: answer } : undefined}
       winnerWins={tally.cue === state.cues.at(-1)?.id ? tally.wins : undefined}
       left={
         <>
@@ -733,18 +786,18 @@ function Match({ code, name, host, theme, onTheme, sound, onSound, me, wins, kin
 }
 
 /** Counts down the end of a turn. Null until the last few seconds. */
-function useSecondsLeft(turn: string | null): number | null {
+function useSecondsLeft(turn: string | null, total: number): number | null {
   const [left, setLeft] = useState<number | null>(null)
   useEffect(() => {
     setLeft(null)
     if (!turn) return
-    const ends = Date.now() + TURN_SECONDS * 1000
+    const ends = Date.now() + total * 1000
     const timer = window.setInterval(() => {
       const seconds = Math.ceil((ends - Date.now()) / 1000)
       setLeft(seconds > WARN_SECONDS ? null : Math.max(1, seconds))
     }, 250)
     return () => window.clearInterval(timer)
-  }, [turn])
+  }, [turn, total])
   return turn ? left : null
 }
 

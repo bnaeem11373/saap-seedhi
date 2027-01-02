@@ -3,12 +3,12 @@ import { test } from "node:test"
 import { FIGURES } from "../components/saap/figures.ts"
 import { FINISHES, STYLES, cleanPiece, earned, isOpen, readPiece, unlockedBy, writePiece } from "./pieces.ts"
 
-test("there are 25 figures besides the letter, each with its own drawing", () => {
+test("there are 26 figures besides the letter, each with its own drawing", () => {
   const styles = STYLES.filter((style) => style.id !== "letter")
-  assert.equal(styles.length, 25)
+  assert.equal(styles.length, 26)
   assert.equal(new Set(STYLES.map((style) => style.name)).size, STYLES.length)
   const drawings = styles.map((style) => JSON.stringify(FIGURES[style.id as keyof typeof FIGURES]))
-  assert.equal(new Set(drawings).size, 25)
+  assert.equal(new Set(drawings).size, 26)
   assert.ok(drawings.every((drawing) => drawing && drawing.length > 20))
 })
 

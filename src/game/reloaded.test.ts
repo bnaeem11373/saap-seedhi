@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import { makeBoard } from "./board.ts"
-import { CARDS, HAND, botCard, canPlay, drawCard, slideTo, targetsFor, whyNot, type Card } from "./cards.ts"
+import { CARDS, HAND, REACH, botCard, botStops, canPlay, drawCard, slideTo, targetsFor, whyNot, type Card } from "./cards.ts"
 import { initialState, modeOf, reducer, type Action, type GameState, type Player } from "./machine.ts"
 import { layoutOf } from "./rules.ts"
 
@@ -16,7 +16,7 @@ function game(spots: { pos: number; cards?: Card[] }[], change: Partial<GameStat
 
 /** Lets everything that moves come to rest. */
 function rest(state: GameState): GameState {
-  for (let i = 0; i < 4000 && !["turn", "won"].includes(state.phase.type); i++) state = reducer(state, { type: "tick", dt: 0.05, fast: false })
+  for (let i = 0; i < 4000 && !["turn", "won", "ask"].includes(state.phase.type); i++) state = reducer(state, { type: "tick", dt: 0.05, fast: false })
   return state
 }
 const act = (state: GameState, ...actions: Action[]) => actions.reduce((now, action) => rest(reducer(now, action)), state)
@@ -48,10 +48,10 @@ describe("the two kinds of game", () => {
     assert.ok(state.players.every((player) => player.cards === undefined))
   })
 
-  it("all four cards turn up about equally often", () => {
+  it("all five cards turn up about equally often", () => {
     const seen = new Map<Card, number>()
     for (let turn = 0; turn < 4000; turn++) seen.set(drawCard(SEED, turn), (seen.get(drawCard(SEED, turn)) ?? 0) + 1)
-    for (const card of CARDS) assert.ok(Math.abs((seen.get(card) ?? 0) - 1000) < 150, `${card}: ${seen.get(card)}`)
+    for (const card of CARDS) assert.ok(Math.abs((seen.get(card) ?? 0) - 800) < 130, `${card}: ${seen.get(card)}`)
   })
 })
 
@@ -93,14 +93,15 @@ describe("Snake charmer", () => {
 
 describe("Swap places", () => {
   it("trades squares, uses the card and leaves the roll", () => {
-    const state = act(game([{ pos: 20, cards: ["swap"] }, { pos: 60 }]), { type: "play", card: "swap", target: 1 })
-    assert.deepEqual([spots(state), cards(state), state.current, state.phase.type], [[60, 20], [[], []], 0, "turn"])
+    const state = act(game([{ pos: 20, cards: ["swap"] }, { pos: 40 }]), { type: "play", card: "swap", target: 1 })
+    assert.deepEqual([spots(state), cards(state), state.current, state.phase.type], [[40, 20], [[], []], 0, "turn"])
   })
 
   it("does not set off a snake, ladder or star on the other square", () => {
     const ladder = links.find((link) => link.kind === "ladder")!
-    const state = act(game([{ pos: 50, cards: ["swap"] }, { pos: ladder.start }]), { type: "play", card: "swap", target: 1 })
-    assert.deepEqual(spots(state), [ladder.start, 50])
+    const near = ladder.start + 9
+    const state = act(game([{ pos: near, cards: ["swap"] }, { pos: ladder.start }]), { type: "play", card: "swap", target: 1 })
+    assert.deepEqual(spots(state), [ladder.start, near])
   })
 
   it("leaves out anyone still at Start, and yourself", () => {
@@ -108,6 +109,87 @@ describe("Swap places", () => {
     assert.deepEqual(targetsFor(game([{ pos: 0 }, { pos: 30 }]), "swap"), [])
     const state = game([{ pos: 20, cards: ["swap"] }, { pos: 0 }])
     for (const target of [0, 1, 7, -1, undefined]) assert.equal(reducer(state, { type: "play", card: "swap", target }), state)
+  })
+})
+
+describe("how far a swap reaches", () => {
+  it("20 squares either way, and not one more", () => {
+    assert.equal(REACH, 20)
+    for (const [me, them, near] of [[20, 40, true], [20, 41, false], [60, 40, true], [60, 39, false], [1, 21, true], [99, 79, true], [99, 78, false]] as const) {
+      const state = game([{ pos: me, cards: ["swap"] }, { pos: them }])
+      assert.deepEqual(targetsFor(state, "swap"), near ? [1] : [], `${me} and ${them}`)
+      assert.deepEqual(spots(act(state, { type: "play", card: "swap", target: 1 })), near ? [them, me] : [me, them])
+      assert.equal(whyNot(state, "swap"), near ? null : "Nobody is within 20 squares.")
+    }
+    assert.deepEqual(targetsFor(game([{ pos: 50 }, { pos: 71 }, { pos: 69 }]), "swap"), [2])
+  })
+})
+
+describe("Nope", () => {
+  const swap: Action = { type: "play", card: "swap", target: 1 }
+  const yes = (who: number): Action => ({ type: "answer", who, nope: true })
+  const no = (who: number): Action => ({ type: "answer", who, nope: false })
+
+  it("asks before anything happens, and nobody can roll or play meanwhile", () => {
+    const state = act(game([{ pos: 20, cards: ["swap", "twice"] }, { pos: 40, cards: ["nope"] }]), swap)
+    assert.deepEqual(state.phase, { type: "ask", card: "swap", target: 1, waiting: [1] })
+    assert.deepEqual([spots(state), cards(state)], [[20, 40], [["twice"], ["nope"]]])
+    for (const action of [{ type: "roll", value: 3 }, { type: "play", card: "twice" }, { type: "tick", dt: 5, fast: true }, yes(0), yes(7), no(-1)] as Action[]) assert.equal(reducer(state, action), state)
+  })
+
+  it("yes stops the card, both are used up, and the player still rolls", () => {
+    let state = act(game([{ pos: 20, cards: ["swap", "twice"] }, { pos: 40, cards: ["nope", "charm"] }]), swap, yes(1))
+    assert.deepEqual([spots(state), cards(state), state.current, state.phase.type], [[20, 40], [["twice"], ["charm"]], 0, "turn"])
+    assert.equal(reducer(state, { type: "play", card: "twice" }), state)
+    state = reducer(state, { type: "roll", value: 2 })
+    assert.equal(state.phase.type, "rolling")
+  })
+
+  it("no lets it happen and keeps the Nope", () => {
+    const state = act(game([{ pos: 20, cards: ["swap"] }, { pos: 40, cards: ["nope"] }]), swap, no(1))
+    assert.deepEqual([spots(state), cards(state), state.current, state.phase.type], [[40, 20], [[], ["nope"]], 0, "turn"])
+  })
+
+  it("stops a snake and a second turn too", () => {
+    let state = act(game([{ pos: 5, cards: ["snake"] }, { pos: 60, cards: ["nope"] }]), { type: "play", card: "snake", target: 1 }, yes(1))
+    assert.deepEqual([spots(state), cards(state)], [[5, 60], [[], []]])
+    state = act(game([{ pos: 20, cards: ["twice"] }, { pos: 60, cards: ["nope"] }]), { type: "play", card: "twice" }, yes(1))
+    assert.ok(!state.twice)
+    state = act(game([{ pos: 20, cards: ["twice"] }, { pos: 60, cards: ["nope"] }]), { type: "play", card: "twice" }, no(1))
+    assert.equal(state.twice, true)
+  })
+
+  it("a charmer still blocks the snake after a no", () => {
+    const state = act(game([{ pos: 5, cards: ["snake"] }, { pos: 60, cards: ["nope", "charm"] }]), { type: "play", card: "snake", target: 1 }, no(1))
+    assert.deepEqual([spots(state), cards(state), state.current], [[5, 60], [[], ["nope"]], 0])
+  })
+
+  it("asks everyone who holds one, the target first, until someone says yes", () => {
+    const spread = [{ pos: 20, cards: ["swap"] as Card[] }, { pos: 30, cards: ["nope"] as Card[] }, { pos: 40, cards: ["nope"] as Card[] }]
+    const asked = act(game(spread), { type: "play", card: "swap", target: 2 })
+    assert.deepEqual(asked.phase.type === "ask" && asked.phase.waiting, [2, 1])
+    const half = act(asked, no(1))
+    assert.deepEqual(half.phase.type === "ask" && half.phase.waiting, [2])
+    assert.deepEqual(spots(act(half, no(2))), [40, 30, 20])
+    const stopped = act(asked, yes(1))
+    assert.deepEqual([spots(stopped), cards(stopped)], [[20, 30, 40], [[], [], ["nope"]]])
+    assert.equal(reducer(stopped, yes(2)), stopped)
+  })
+
+  it("is not asked about your own cards, and can't be played from the hand", () => {
+    const state = game([{ pos: 20, cards: ["swap", "nope"] }, { pos: 40 }])
+    assert.deepEqual(spots(act(state, swap)), [40, 20])
+    assert.equal(reducer(state, { type: "play", card: "nope" }), state)
+    assert.ok(whyNot(state, "nope"))
+  })
+
+  it("bots use it when a card hurts them, and not when it helps them", () => {
+    const ask = (me: number, them: number, hand: Card[] = ["nope"]) => act(game([{ pos: me, cards: ["swap"] }, { pos: them, cards: hand }]), swap)
+    assert.equal(botStops(ask(20, 40), 1), true)
+    assert.equal(botStops(ask(40, 20), 1), false)
+    const snake = (hand: Card[]) => act(game([{ pos: 5, cards: ["snake"] }, { pos: 60, cards: hand }]), { type: "play", card: "snake", target: 1 })
+    assert.equal(botStops(snake(["nope"]), 1), true)
+    assert.equal(botStops(snake(["nope", "charm"]), 1), false)
   })
 })
 
@@ -146,7 +228,7 @@ describe("Roll twice", () => {
 
 describe("when a card can be played", () => {
   it("one a turn, before the first roll, and only from your own hand", () => {
-    let state = act(game([{ pos: 20, cards: ["swap", "snake"] }, { pos: 60 }]), { type: "play", card: "swap", target: 1 })
+    let state = act(game([{ pos: 20, cards: ["swap", "snake"] }, { pos: 35 }]), { type: "play", card: "swap", target: 1 })
     assert.equal(reducer(state, { type: "play", card: "snake", target: 1 }), state)
     assert.match(whyNot(state, "snake") ?? "", /one card a turn/)
     state = act(game([{ pos: 20, cards: ["snake"] }, { pos: 60 }]), { type: "roll", value: 6 })
@@ -162,7 +244,7 @@ describe("when a card can be played", () => {
   })
 
   it("again in the next turn", () => {
-    let state = act(game([{ pos: from(), cards: ["snake", "swap"] }, { pos: 60 }]), { type: "play", card: "snake", target: 1 }, { type: "roll", value: 2 })
+    let state = act(game([{ pos: from(), cards: ["snake", "swap"] }, { pos: 30 }]), { type: "play", card: "snake", target: 1 }, { type: "roll", value: 2 })
     assert.equal(state.current, 1)
     state = act(state, { type: "roll", value: 1 })
     if (state.phase.type === "turn" && state.current === 0) assert.equal(whyNot(state, "swap"), null)
@@ -173,6 +255,7 @@ describe("when a card can be played", () => {
 describe("whole games with bots", () => {
   it("always end with a winner, with no more than two cards in a hand", () => {
     let played = 0
+    let stopped = 0
     for (let seed = 1; seed <= 120; seed++) {
       let n = seed
       const die = () => ((n = (n * 1103515245 + 12345) % 2147483648) >> 8) % 6 + 1
@@ -180,9 +263,17 @@ describe("whole games with bots", () => {
       let steps = 0
       while (state.phase.type !== "won") {
         assert.ok(++steps < 3000, `game ${seed} does not end`)
+        const before = state
+        if (state.phase.type === "ask") {
+          const who = state.phase.waiting[0]!
+          const nope = botStops(state, who)
+          if (nope) stopped += 1
+          state = act(state, { type: "answer", who, nope })
+          assert.notEqual(state, before, `nobody answers in game ${seed}`)
+          continue
+        }
         const card = botCard(state)
         if (card) played += 1
-        const before = state
         state = act(state, card ? { type: "play", ...card } : { type: "roll", value: die() })
         assert.notEqual(state, before, `a bot is stuck in game ${seed}`)
         for (const player of state.players) {
@@ -193,5 +284,6 @@ describe("whole games with bots", () => {
       assert.equal(state.players.filter((player) => player.pos === 100).length, 1)
     }
     assert.ok(played > 200)
+    assert.ok(stopped > 10)
   })
 })

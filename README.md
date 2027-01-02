@@ -20,14 +20,16 @@ Two to six players on one screen, or online with a room code. Mark a seat **Bot*
 - Every game has its own board: eight ladders, eight snakes and ten stars, made from one random number (`src/game/board.ts`). Nothing crosses anything else.
 - Everyone starts with one power card. Landing on a star gives another, up to two in a hand. One card can be played at the start of a turn, before the roll.
   - **Snake charmer** blocks the next snake. It works by itself, and also against a snake that somebody sends.
-  - **Swap places** trades squares with another player. Both must have left Start, and the new square does not set off a snake, ladder or star.
+  - **Swap places** trades squares with a player up to 20 squares away. Both must have left Start, and the new square does not set off a snake, ladder or star.
   - **Roll twice** gives a second turn right after this one.
   - **Send a snake** drags a player back 10 squares, or a little further if a snake or ladder begins there.
-- Bots play their cards too (`botCard` in `src/game/cards.ts`).
+  - **Nope** stops a card that somebody plays. Everyone who holds one is asked, yes or no, before the card does anything. The first yes stops it, and both cards are used up. Online, no answer within 10 seconds counts as no. It can't stop a Snake charmer, which works by itself.
+- Bots play their cards too, and use their Nope (`botCard` and `botStops` in `src/game/cards.ts`).
+- A phone that still has an older page open is asked to refresh before a Reloaded game can start. Raise `RULES_VERSION` in `src/game/online.ts` when older pages could no longer follow a game.
 
 ## Pieces
 
-Twelve colors, and a letter or one of 25 figures, all free (`src/game/pieces.ts`, drawn in `src/components/saap/figures.ts`). A silver, gold or diamond rim unlocks after 5, 15 or 30 wins against other people. Wins come from the account, or without one from this phone, by name.
+Twelve colors, and a letter or one of 26 figures, all free (`src/game/pieces.ts`, drawn in `src/components/saap/figures.ts`). A silver, gold or diamond rim unlocks after 5, 15 or 30 wins against other people. Wins come from the account, or without one from this phone, by name.
 
 No two players share a color. Online the host comes first and then everyone in the order they joined: whoever came earlier gets the color, and the later one gets a free one. On one phone the order is the order of the list.
 

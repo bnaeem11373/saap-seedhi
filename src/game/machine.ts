@@ -1,6 +1,6 @@
 import { NAME_MAX, capName } from "./names.ts"
 import { makeBoard } from "./board.ts"
-import { CARD_TEXT, HAND, canPlay, drawCard, holds, slideTo, targetsFor, without, type Card } from "./cards.ts"
+import { CARD_TEXT, HAND, canPlay, drawCard, holds, isKept, needsTarget, slideTo, targetsFor, whoCanStop, without, type Card } from "./cards.ts"
 import { layoutOf, type Board, type Seat } from "./rules.ts"
 
 export type PlayerKind = "human" | "house"
@@ -17,11 +17,11 @@ export type Player = {
   cards?: Card[]
 }
 
-export type CueKind = "dice" | "note" | "bust" | "snake" | "ladder" | "win" | "card" | "charm" | "swap" | "twice" | "sent"
+export type CueKind = "dice" | "note" | "bust" | "snake" | "ladder" | "win" | "card" | "charm" | "swap" | "twice" | "sent" | "ask" | "nope"
 
 /** Everything that makes a sound, which is everything but the notes. */
 export type SoundKind = Exclude<CueKind, "note">
-export const SOUNDS: SoundKind[] = ["dice", "bust", "snake", "ladder", "win", "card", "charm", "swap", "twice", "sent"]
+export const SOUNDS: SoundKind[] = ["dice", "bust", "snake", "ladder", "win", "card", "charm", "swap", "twice", "sent", "ask", "nope"]
 export const makesSound = (kind: string): kind is SoundKind => (SOUNDS as string[]).includes(kind)
 
 /** Ids only ever go up, also from one game to the next. A dice cue carries the number rolled. */
@@ -33,7 +33,9 @@ export type Phase =
   | { type: "rolling"; value: number; elapsed: number }
   | { type: "walking"; who: number; path: number[]; index: number; t: number; fromPos: number }
   | { type: "riding"; who: number; from: number; to: number; kind: "snake" | "ladder"; t: number }
-  /** A power card is shown: found on a star, played, or a charmer that blocked a snake. Moves happen while it shows. */
+  /** A card was played, and these players can still say nope to it. Nothing happens until they have answered. */
+  | { type: "ask"; card: Card; target?: number; waiting: number[] }
+  /** A power card is shown: found on a star, played, or one that blocked something. Moves happen while it shows. */
   | { type: "card"; who: number; card: Card; why: "found" | "played" | "blocked"; target?: number; moves: { who: number; from: number; to: number }[]; t: number }
   | { type: "won"; who: number }
 
@@ -63,6 +65,7 @@ export type Action =
   | { type: "start"; players: Player[]; exact: boolean; first?: number; game?: string; mode?: GameMode; seed?: number }
   | { type: "roll"; value: number }
   | { type: "play"; card: Card; target?: number }
+  | { type: "answer"; who: number; nope: boolean }
   | { type: "tick"; dt: number; fast: boolean; coast?: boolean }
   | { type: "rematch"; first?: number; game?: string; mode?: GameMode; seed?: number }
   | { type: "setup" }
@@ -199,26 +202,58 @@ function showCard(state: GameState, phase: Omit<Extract<Phase, { type: "card" }>
 /** Plays a card from the hand of whoever's turn it is. */
 function play(state: GameState, card: Card, target?: number): GameState {
   const who = state.current
-  if (!canPlay(state) || !state.board || card === "charm" || !holds(state.players[who], card)) return state
-  const name = playerName(state, who)
+  if (!canPlay(state) || !state.board || isKept(card) || !holds(state.players[who], card)) return state
+  const aim = needsTarget(card) ? target : undefined
+  if (needsTarget(card) && (aim === undefined || !targetsFor(state, card).includes(aim))) return state
   const used = withHand({ ...state, used: true }, who, without(state.players[who]?.cards, card))
-  if (card === "twice") {
-    return showCard({ ...used, twice: true }, { who, card, why: "played", moves: [] }, "twice", voice(name, "You roll twice", `${name} rolls twice`))
+  const waiting = whoCanStop(used, aim)
+  if (waiting.length === 0) return carryOut(used, card, aim)
+  const name = playerName(state, who)
+  const other = aim === undefined ? "" : playerName(state, aim)
+  const text =
+    card === "twice"
+      ? voice(name, "You want to roll twice", `${name} wants to roll twice`)
+      : card === "swap"
+        ? voice(name, `You want to swap with ${other}`, `${name} wants to swap with ${other}`)
+        : voice(name, `You send a snake after ${other}`, `${name} sends a snake after ${other}`)
+  return pushCue({ ...used, phase: { type: "ask", card, target: aim, waiting } }, "ask", text)
+}
+
+/** One of the players with a Nope has decided. The first yes stops the card, and it is used up all the same. */
+function answer(state: GameState, who: number, nope: boolean): GameState {
+  const phase = state.phase
+  if (phase.type !== "ask" || !phase.waiting.includes(who)) return state
+  if (nope) {
+    const name = playerName(state, who)
+    const safe = withHand(state, who, without(state.players[who]?.cards, "nope"))
+    const what = `${playerName(state, state.current)}’s ${phase.card === "twice" ? "second turn" : phase.card}`
+    return showCard(safe, { who, card: "nope", why: "blocked", moves: [] }, "nope", voice(name, `You say nope to ${what}`, `${name} says nope to ${what}`))
   }
-  if (target === undefined || !targetsFor(state, card).includes(target)) return state
+  const waiting = phase.waiting.filter((index) => index !== who)
+  return waiting.length > 0 ? { ...state, phase: { ...phase, waiting } } : carryOut(state, phase.card, phase.target)
+}
+
+/** Nobody stopped the card, which has already left its player's hand. */
+function carryOut(state: GameState, card: Card, target?: number): GameState {
+  const who = state.current
+  const name = playerName(state, who)
+  if (card === "twice") {
+    return showCard({ ...state, twice: true }, { who, card, why: "played", moves: [] }, "twice", voice(name, "You roll twice", `${name} rolls twice`))
+  }
+  if (target === undefined || !state.board) return toTurn(state, who)
   const other = playerName(state, target)
   const there = state.players[target]!.pos
   if (card === "swap") {
     const here = state.players[who]!.pos
     const moves = [{ who, from: here, to: there }, { who: target, from: there, to: here }]
-    return showCard(used, { who, card, why: "played", target, moves }, "swap", voice(name, `You swap places with ${other}`, `${name} swaps places with ${other}`))
+    return showCard(state, { who, card, why: "played", target, moves }, "swap", voice(name, `You swap places with ${other}`, `${name} swaps places with ${other}`))
   }
   if (holds(state.players[target], "charm")) {
-    const safe = withHand(used, target, without(state.players[target]?.cards, "charm"))
+    const safe = withHand(state, target, without(state.players[target]?.cards, "charm"))
     return showCard(safe, { who: target, card: "charm", why: "blocked", moves: [] }, "charm", voice(other, "You charm the snake", `${other} charms ${name}’s snake`))
   }
   const to = slideTo(state.board, there)
-  return showCard(used, { who, card, why: "played", target, moves: [{ who: target, from: there, to }] }, "sent", `${name}’s snake drags ${other} down to ${to}`)
+  return showCard(state, { who, card, why: "played", target, moves: [{ who: target, from: there, to }] }, "sent", `${name}’s snake drags ${other} down to ${to}`)
 }
 
 function withHand(state: GameState, who: number, cards: Card[]): GameState {
@@ -232,7 +267,7 @@ function finishCard(state: GameState): GameState {
   const players = phase.moves.reduce((all, move) => setPos(all, move.who, move.to), state.players)
   const next = { ...state, players }
   if (phase.why === "found") return endTurn(withHand(next, phase.who, [...(players[phase.who]?.cards ?? []), phase.card]), phase.who)
-  // A charmer that blocked a sent snake shows in the middle of the sender's turn.
+  // A charmer or a Nope that stopped someone else shows in the middle of their turn.
   if (phase.why === "played" || phase.who !== state.current) return toTurn(next, state.current)
   return endTurn(next, phase.who)
 }
@@ -445,6 +480,8 @@ export function reducer(state: GameState, action: Action): GameState {
     }
     case "play":
       return play(state, action.card, action.target)
+    case "answer":
+      return answer(state, action.who, action.nope)
     case "tick": {
       if (action.coast) return coastPhase(state, action.dt)
       const phase = state.phase

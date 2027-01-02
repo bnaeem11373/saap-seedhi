@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { CARDS, CARD_TEXT, needsTarget, targetsFor, whyNot, type Card } from "@/game/cards"
+import { CARDS, CARD_TEXT, REACH, holds, isKept, needsTarget, slideTo, targetsFor, whyNot, type Card } from "@/game/cards"
 import { CARD_TIME, type GameState } from "@/game/machine"
 import type { Seat } from "@/game/rules"
 import { Coin } from "./Coin"
@@ -8,7 +8,7 @@ import { FitText } from "./fit"
 import { Sheet } from "./LookPicker"
 
 /** Every card has its own color, out of the colors of the look. */
-const TINT: Record<Card, Seat> = { charm: "ivory", swap: "gold", twice: "amber", snake: "coral" }
+const TINT: Record<Card, Seat> = { charm: "ivory", swap: "gold", twice: "amber", snake: "coral", nope: "violet" }
 
 const PIPS = { two: [[-7, -7], [7, 7]], five: [[-8, -8], [8, -8], [0, 0], [-8, 8], [8, 8]] }
 
@@ -47,6 +47,16 @@ function CardIcon({ card }: { card: Card }) {
       </>
     )
   }
+  // A raised hand with a cross on it.
+  if (card === "nope") {
+    return (
+      <g fill="none" stroke="var(--card-ink)" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M-15 0V-22M-4.500-2V-31M6-2V-29M16.500 2V-21M-16 20L-29 5" strokeWidth="9.500" />
+        <path d="M-19.500 0Q-19-5-14-5H16Q21-5 21 0V14Q21 34 2 34Q-10 34-17 24L-20 19z" fill="var(--card-ink)" stroke="none" />
+        <path d="M-7 5L9 21M9 5L-7 21" stroke="var(--card)" strokeWidth="5.500" />
+      </g>
+    )
+  }
   return (
     <g fill="none" strokeLinecap="round">
       <path d="M20-22C-10-36-34-16-12-4S32 6 18 22C10 31-8 30-24 27" stroke="var(--card-ink)" strokeWidth="12" />
@@ -77,10 +87,12 @@ export function CardFace({ card, named = false, className = "" }: { card: Card; 
       </g>
       {named ? (
         <text textAnchor="middle" fill="var(--card-ink)" fontFamily="var(--font-sans)" fontSize="15" fontWeight="700">
-          <tspan x="50" y="104">
-            {words.slice(0, -1).join(" ")}
-          </tspan>
-          <tspan x="50" y="121">
+          {words.length > 1 ? (
+            <tspan x="50" y="104">
+              {words.slice(0, -1).join(" ")}
+            </tspan>
+          ) : null}
+          <tspan x="50" y={words.length > 1 ? 121 : 114}>
             {words.at(-1)}
           </tspan>
         </text>
@@ -92,6 +104,17 @@ export function CardFace({ card, named = false, className = "" }: { card: Card; 
 /** The card that was just found, played or used up, large over the board. */
 export function CardPop({ state }: { state: GameState }) {
   const phase = state.phase
+  if (phase.type === "ask") {
+    return (
+      <div key={state.cues.at(-1)?.id} className="card-pop" data-why="ask" aria-hidden="true" style={{ ["--tint" as string]: `var(--color-seat-${TINT[phase.card]})` }}>
+        <div className="card-pop-card">
+          <CardFace card={phase.card} named />
+        </div>
+        <p>{state.banner}</p>
+        <p className="card-pop-wait">Will anyone say nope?</p>
+      </div>
+    )
+  }
   if (phase.type !== "card") return null
   return (
     <div
@@ -107,6 +130,48 @@ export function CardPop({ state }: { state: GameState }) {
       </div>
       <p>{state.banner}</p>
     </div>
+  )
+}
+
+/** What happens if the card goes ahead, told to the player who can stop it. */
+function outcome(state: GameState, who: number): string {
+  const phase = state.phase
+  if (phase.type !== "ask") return ""
+  const them = state.players[state.current]!
+  if (phase.card === "twice") return `${them.name} wants to roll twice.`
+  const target = state.players[phase.target ?? -1]
+  if (!target) return ""
+  const mine = phase.target === who
+  const other = mine ? "you" : target.name
+  const you = mine ? "You" : target.name
+  if (phase.card === "swap") return `${them.name} wants to swap with ${other}. ${you} would go from ${target.pos} to ${them.pos}.`
+  if (mine && holds(target, "charm")) return `${them.name} sends a snake after you. Your Snake charmer will block it anyway.`
+  return `${them.name} sends a snake after ${other}. ${you} would go from ${target.pos} to ${state.board ? slideTo(state.board, target.pos) : target.pos}.`
+}
+
+/** Asks the holder of a Nope whether they want to stop the card that was just played. */
+export function NopeSheet({ state, who, named, seconds, onAnswer }: { state: GameState; who: number; named: boolean; seconds?: number | null; onAnswer: (nope: boolean) => void }) {
+  const phase = state.phase
+  const player = state.players[who]
+  if (phase.type !== "ask" || !player) return null
+  return (
+    <Sheet title={named ? `${player.name}, use your Nope?` : "Use your Nope?"}>
+      <div className="nope-ask">
+        <CardFace card={phase.card} />
+        <p>{outcome(state, who)}</p>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <button type="button" className="btn" onClick={() => onAnswer(true)}>
+          Yes, stop it
+        </button>
+        <button type="button" className="btn btn-soft" onClick={() => onAnswer(false)}>
+          No, let it happen
+        </button>
+      </div>
+      {seconds ? (
+        <p className="text-center text-sm tabular-nums text-muted">Counts as no in {seconds}</p>
+      ) : null}
+    </Sheet>
   )
 }
 
@@ -166,6 +231,7 @@ function HandSheet({ state, who, live, onPlay, onClose }: { state: GameState; wh
             )
           })}
         </ul>
+        {aiming === "swap" ? <p className="text-sm text-muted">Only players within {REACH} squares of you.</p> : null}
         <button type="button" className="btn btn-soft" onClick={() => setAim(null)}>
           Back
         </button>
@@ -177,7 +243,7 @@ function HandSheet({ state, who, live, onPlay, onClose }: { state: GameState; wh
       {hand.length > 0 ? (
         <ul className="hand-list">
           {hand.map((card, index) => {
-            const stop = live ? whyNot(state, card) : card === "charm" ? whyNot(state, card) : "You can play it at the start of your turn."
+            const stop = live || isKept(card) ? whyNot(state, card) : "You can play it at the start of your turn."
             return (
               <li key={`${card}-${index}`}>
                 <CardFace card={card} />
@@ -185,7 +251,7 @@ function HandSheet({ state, who, live, onPlay, onClose }: { state: GameState; wh
                   <h3 className="text-lg font-semibold leading-tight">{CARD_TEXT[card].name}</h3>
                   <p className="text-sm text-muted">{CARD_TEXT[card].what}</p>
                   {stop ? (
-                    card === "charm" ? null : <p className="mt-1 text-sm font-semibold">{stop}</p>
+                    isKept(card) ? null : <p className="mt-1 text-sm font-semibold">{stop}</p>
                   ) : (
                     <button type="button" className="btn btn-small" aria-label={`Play ${CARD_TEXT[card].name}`} onClick={() => (needsTarget(card) ? setAim(card) : onPlay(card))}>
                       Play

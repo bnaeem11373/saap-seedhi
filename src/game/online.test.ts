@@ -252,6 +252,15 @@ describe("Reloaded between phones", () => {
     assert.equal(wire({ t: "play", card: "swap" }), null)
   })
 
+  it("carries the question and the answer of a Nope", () => {
+    const state: GameState = { ...started(), phase: { type: "ask", card: "swap", target: 1, waiting: [1] } }
+    const sent = wire({ t: "state", seq: 4, state })
+    assert.deepEqual(applyNet(started(), 0, sent!)?.state.phase, state.phase)
+    assert.deepEqual(wire({ t: "answer", turn: "0:3", nope: true }), { t: "answer", turn: "0:3", nope: true })
+    assert.deepEqual(wire({ t: "answer", turn: "0:3", nope: "yes" }), { t: "answer", turn: "0:3", nope: false })
+    assert.equal(wire({ t: "answer", nope: true }), null)
+  })
+
   it("lets a card that is showing run on instead of jumping back", () => {
     const state: GameState = { ...started(), phase: { type: "card", who: 0, card: "twice", why: "played", moves: [], t: 0.6 } }
     const sent = wire({ t: "motion", seq: 3, players: state.players, phase: { ...state.phase, t: 0.4 }, banner: "", seed: 77 })
