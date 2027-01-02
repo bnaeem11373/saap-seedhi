@@ -19,6 +19,13 @@ export interface P2PRoomHandle {
   setMic: (on: boolean) => void
   muted: string[]
   toggleMute: (id: string) => void
+  /** Blocked on this phone, in this room: not heard, and their name and reactions stay hidden. */
+  blocked: string[]
+  toggleBlock: (id: string) => void
+  /** Host only: takes a player out of the room. */
+  remove: (id: string) => void
+  /** The host took this phone out of the room. */
+  out: boolean
   setSeat: (seat: string) => void
   broadcast: (data: unknown) => void
   send: (data: unknown, peerId?: string) => void
@@ -47,6 +54,8 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
   const [full, setFull] = useState(false)
   const [mic, setMicState] = useState(false)
   const [muted, setMuted] = useState<string[]>([])
+  const [blocked, setBlocked] = useState<string[]>([])
+  const [out, setOut] = useState(false)
   const meshRef = useRef<PeerMesh | null>(null)
   const listeners = useRef(new Set<(from: string, data: unknown, channel: "state" | "reliable") => void>())
 
@@ -60,6 +69,7 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
       onFull: setFull,
       onJoined: () => setJoined(true),
       onMic: setMicState,
+      onOut: () => setOut(true),
       onMessage: (from, data) => {
         for (const fn of listeners.current) fn(from, data, "reliable")
       },
@@ -84,6 +94,15 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
       return on ? [...list, id] : list.filter((item) => item !== id)
     })
   }, [])
+  const toggleBlock = useCallback((id: string) => {
+    setBlocked((list) => {
+      const on = !list.includes(id)
+      meshRef.current?.setMuted(id, on)
+      return on ? [...list, id] : list.filter((item) => item !== id)
+    })
+    setMuted((list) => list.filter((item) => item !== id))
+  }, [])
+  const remove = useCallback((id: string) => meshRef.current?.remove(id), [])
   const setSeat = useCallback((seat: string) => meshRef.current?.setSeat(seat), [])
   const onMessage = useCallback((fn: (from: string, data: unknown, channel: "state" | "reliable") => void) => {
     listeners.current.add(fn)
@@ -92,5 +111,5 @@ export function useP2PRoom(options: UseP2PRoomOptions = {}): P2PRoomHandle {
     }
   }, [])
 
-  return { selfId, room, peers, joined, full, mic, setMic, muted, toggleMute, setSeat, broadcast, send, onMessage }
+  return { selfId, room, peers, joined, full, mic, setMic, muted, toggleMute, blocked, toggleBlock, remove, out, setSeat, broadcast, send, onMessage }
 }

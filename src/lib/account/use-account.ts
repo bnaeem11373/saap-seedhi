@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { User } from "@supabase/supabase-js"
 import { clearReturn, getClient, hasSavedSession, isReturning, returnAddress } from "./client"
-import { cleanName, PROFILE_COLUMNS, readProfile, type Profile, type ProfileEdit } from "./profile"
+import { cleanName, isRude, PROFILE_COLUMNS, readProfile, type Profile, type ProfileEdit } from "./profile"
 
 /**
  * out: not signed in. new: signed in with Google but no Saap Seedhi account yet.
@@ -32,6 +32,7 @@ const OFFLINE = "Couldn't reach your account. Check your connection and try agai
 
 const SIGN_IN_AGAIN = "You've been signed out. Sign in with Google again to get your account back."
 const HANDLE_TAKEN = "Someone already has that username. Try another."
+const RUDE = "Please pick a different name. Other players will see it."
 /** What the login server answers once the login itself has been deleted or ended. */
 function isLoginGone(error: { name: string; code?: string }): boolean {
   return error.code === "user_not_found" || error.name === "AuthSessionMissingError"
@@ -175,6 +176,10 @@ export function useAccount(): Account {
     async (first: Required<ProfileEdit>) => {
       if (!userId) return false
       setError(null)
+      if (isRude(first)) {
+        setError(RUDE)
+        return false
+      }
       try {
         const sb = await getClient()
         const row = await sb
@@ -204,6 +209,10 @@ export function useAccount(): Account {
     async (edit: ProfileEdit) => {
       if (!userId) return false
       setError(null)
+      if (isRude(edit)) {
+        setError(RUDE)
+        return false
+      }
       try {
         const sb = await getClient()
         const next = edit.name === undefined ? edit : { ...edit, name: cleanName(edit.name) }

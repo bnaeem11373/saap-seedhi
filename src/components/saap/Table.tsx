@@ -20,8 +20,8 @@ type Props = {
   selfId?: string
   left: ReactNode
   right: ReactNode
-  /** Whose voice is off on this phone. With this, tapping a player's dot turns their voice off or on. */
-  quiet?: { ids: string[]; toggle: (id: string) => void }
+  /** Online: whose voice is off on this phone, and what opens when someone taps a player's dot. */
+  others?: { quiet: string[]; open: (id: string) => void }
   reactions?: Shown[]
 }
 
@@ -32,7 +32,7 @@ function news(state: GameState): string {
   return "First to 100 wins"
 }
 
-export function Table({ state, look, shake, die, action, selfId, left, right, quiet, reactions = [] }: Props) {
+export function Table({ state, look, shake, die, action, selfId, left, right, others, reactions = [] }: Props) {
   const won = state.phase.type === "won"
   const active = state.phase.type === "won" ? state.phase.who : state.current
   const player = state.players[active]
@@ -73,7 +73,7 @@ export function Table({ state, look, shake, die, action, selfId, left, right, qu
                 style={{ ["--seat" as string]: `var(--color-seat-${item.seat})`, ["--seat-on" as string]: `var(--seat-ink-${item.seat}, var(--seat-ink))` }}
               >
                 <span className="score-name">
-                  <Dot player={item} self={item.id !== undefined && item.id === selfId} quiet={quiet} />
+                  <Dot player={item} self={item.id !== undefined && item.id === selfId} others={others} />
                   {reaction ? (
                     <span key={reaction.id} className="score-react" role="status">
                       {reaction.emoji}
@@ -128,7 +128,7 @@ export function Table({ state, look, shake, die, action, selfId, left, right, qu
   )
 }
 
-function Dot({ player, self, quiet }: { player: Player; self: boolean; quiet: Props["quiet"] }) {
+function Dot({ player, self, others }: { player: Player; self: boolean; others: Props["others"] }) {
   const { id } = player
   if (player.kind === "house") {
     return (
@@ -137,15 +137,14 @@ function Dot({ player, self, quiet }: { player: Player; self: boolean; quiet: Pr
       </span>
     )
   }
-  if (!quiet || !id || self) return <span className="score-dot" />
-  const muted = quiet.ids.includes(id)
+  if (!others || !id || self) return <span className="score-dot" />
+  const muted = others.quiet.includes(id)
   return (
     <button
       type="button"
       className="score-dot"
-      aria-pressed={muted}
-      aria-label={muted ? `Hear ${player.name} again` : `Mute ${player.name} on your phone`}
-      onClick={() => quiet.toggle(id)}
+      aria-label={`Mute, report or block ${player.name}`}
+      onClick={() => others.open(id)}
     >
       {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
     </button>

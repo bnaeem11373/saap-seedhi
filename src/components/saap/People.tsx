@@ -7,6 +7,7 @@ import type { Account } from "@/lib/account/use-account"
 import { returnAddress } from "@/lib/account/client"
 import { NameFields, NoAccount, type AccountSettings } from "./Account"
 import { SureButton } from "./Leave"
+import { LegalLinks, ReportForm } from "./Safety"
 import { Sheet } from "./LookPicker"
 import { Token } from "./Setup"
 import { ShareButton } from "./ShareButton"
@@ -134,6 +135,7 @@ function MyProfile({ account, profile }: { account: Account; profile: Profile })
         <SureButton className="text-btn text-danger" onYes={() => void account.remove()}>
           Delete my Saap Seedhi account
         </SureButton>
+        <LegalLinks />
       </div>
     </div>
   )
@@ -215,6 +217,17 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
       setOpenHandle(null)
       return null
     })
+  const block = (handle: string) =>
+    run(async () => {
+      await friends.block(handle)
+      setOpenHandle(null)
+      return `@${handle} is blocked and can’t add you.`
+    })
+  const unblock = (handle: string) =>
+    run(async () => {
+      await friends.unblock(handle)
+      return null
+    })
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (isHandle(typed)) void add(typed)
@@ -228,7 +241,7 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
   const board = [me, ...mates.map((friend) => ({ ...friend, me: false }))].sort(
     (a, b) => b.wins - a.wins || a.games - b.games || a.name.localeCompare(b.name),
   )
-  const open = mates.find((friend) => friend.handle === openHandle)
+  const open = list.find((friend) => friend.handle === openHandle)
 
   return (
     <div className="screen-body">
@@ -268,8 +281,10 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
         <ul className="card" aria-label="Friend requests">
           {asked.map((friend) => (
             <li key={friend.handle} className="person">
-              <Token player={friend} />
-              <Who friend={friend} note="Added you" />
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={`About ${friend.name}`} onClick={() => setOpenHandle(friend.handle)}>
+                <Token player={friend} />
+                <Who friend={friend} note="Added you" />
+              </button>
               <button type="button" className="pill-btn accept" disabled={busy} aria-label={`Accept ${friend.name}`} onClick={() => void add(friend.handle)}>
                 Accept
               </button>
@@ -335,6 +350,22 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
         </ul>
       ) : null}
 
+      {friends.blocked.length ? (
+        <div className="flex flex-col gap-2">
+          <h2 className="text-[1.6rem]">Blocked</h2>
+          <ul className="card">
+            {friends.blocked.map((player) => (
+              <li key={player.handle} className="person">
+                <Who friend={player} />
+                <button type="button" className="pill-btn" disabled={busy} aria-label={`Unblock ${player.name}`} onClick={() => void unblock(player.handle)}>
+                  Unblock
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <ShareButton
         className="text-btn self-center"
         label={`Share my username, @${profile.handle}`}
@@ -345,11 +376,23 @@ function FriendsTab({ friends, profile, onPickUsername }: { friends: Friends; pr
       {open ? (
         <Sheet title={open.name} onClose={() => setOpenHandle(null)}>
           <p className="-mt-3 text-muted">@{open.handle}</p>
-          <HeadToHead me={profile} friend={open} />
-          <Stats player={open} />
-          <SureButton className="text-btn justify-center text-danger" onYes={() => void remove(open.handle)}>
-            Remove friend
-          </SureButton>
+          {open.state === "friend" ? (
+            <>
+              <HeadToHead me={profile} friend={open} />
+              <Stats player={open} />
+            </>
+          ) : null}
+          <ReportForm who={open} />
+          <div className="flex flex-wrap justify-center gap-x-6">
+            {open.state === "friend" ? (
+              <SureButton className="text-btn text-danger" onYes={() => void remove(open.handle)}>
+                Remove friend
+              </SureButton>
+            ) : null}
+            <SureButton className="text-btn text-danger" onYes={() => void block(open.handle)}>
+              Block
+            </SureButton>
+          </div>
         </Sheet>
       ) : null}
     </div>

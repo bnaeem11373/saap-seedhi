@@ -61,7 +61,7 @@ function BuzzSwitch() {
   )
 }
 
-export function LookSheet({ value, onChange, onClose, children }: PickerProps & { onClose: () => void; children?: ReactNode }) {
+export function LookSheet({ value, onChange, onClose, children, foot }: PickerProps & { onClose: () => void; children?: ReactNode; foot?: ReactNode }) {
   const { look, mode } = useLook(value)
   const auto = splitTheme(value).mode === "auto"
   const pick = (nextLook: Look, nextMode: Mode) => onChange(`${nextLook}-${auto && nextMode === mode ? "auto" : nextMode}`)
@@ -116,6 +116,7 @@ export function LookSheet({ value, onChange, onClose, children }: PickerProps & 
         {buzzKind ? <BuzzSwitch /> : null}
         {children}
       </div>
+      {foot}
     </Sheet>
   )
 }

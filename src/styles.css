@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 
 /* Fallbacks for the moment before a look is applied. The looks below set the real values. */
 @theme {

@@ -1,6 +1,7 @@
 import { counts, type GameState, type Player } from "../../game/machine.ts"
 import { capName } from "../../game/names.ts"
 import { SEATS, type Seat } from "../../game/rules.ts"
+import { isBad, cleanWords } from "../../game/words.ts"
 import { toTheme, type ThemeId } from "../../game/themes.ts"
 
 export type Profile = {
@@ -30,6 +31,11 @@ export function cleanHandle(raw: string): string {
 
 export function isHandle(handle: string): boolean {
   return /^[a-z0-9._]{3,16}$/.test(handle)
+}
+
+/** Names and usernames other people see must not hold bad words. */
+export function isRude(edit: ProfileEdit): boolean {
+  return cleanWords(edit.name ?? "") !== (edit.name ?? "") || isBad(edit.handle ?? "")
 }
 
 export function readProfile(row: Record<string, unknown>): Profile {

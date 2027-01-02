@@ -5,6 +5,7 @@ import type { ThemeId } from "@/game/themes"
 import type { Account } from "@/lib/account/use-account"
 import { cleanHandle, cleanName, isHandle } from "@/lib/account/profile"
 import { rememberedName } from "./name"
+import { AgreeLine } from "./Safety"
 import { SeatDots } from "./Setup"
 
 const PRIMARY = "btn"
@@ -28,6 +29,7 @@ export function NoAccount({ account, settings, friends }: { account: Account; se
             You can still play without signing in.
           </p>
           <GoogleButton account={account} />
+          <AgreeLine doing="signing in" />
         </>
       ) : null}
       {status === "stuck" ? (

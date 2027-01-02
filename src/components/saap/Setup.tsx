@@ -8,6 +8,7 @@ import { seatFirst, type Profile } from "@/lib/account/profile"
 import { InstallButton } from "./InstallButton"
 import { NameInput } from "./fit"
 import { LookSheet, Switch } from "./LookPicker"
+import { LegalLinks } from "./Safety"
 import { MenuArt } from "./Splash"
 
 type Props = {
@@ -116,7 +117,7 @@ export function Setup({ look, mode, initialPlayers, exact, wins, me, tools, nav,
             <InstallButton className="text-btn" />
           </div>
           {lookOpen ? (
-            <LookSheet value={theme} onChange={onTheme} onClose={() => setLookOpen(false)}>
+            <LookSheet value={theme} onChange={onTheme} onClose={() => setLookOpen(false)} foot={<LegalLinks />}>
               {exactRow}
             </LookSheet>
           ) : null}

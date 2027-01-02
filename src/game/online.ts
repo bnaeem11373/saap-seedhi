@@ -1,13 +1,13 @@
 import { capName } from "./names.ts"
+import { cleanWords } from "./words.ts"
 import { SEATS, type Seat } from "./rules.ts"
 import { reducer, type GameState, type Phase, type Player } from "./machine.ts"
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
+/** The code is also the key that room messages are scrambled with, so it must not be guessable from earlier ones. */
 export function makeCode(): string {
-  let code = ""
-  for (let i = 0; i < 4; i++) code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)]
-  return code
+  return [...crypto.getRandomValues(new Uint8Array(4))].map((byte) => ALPHABET[byte % ALPHABET.length]).join("")
 }
 
 export function normalizeCode(raw: string): string {
@@ -27,12 +27,25 @@ export function playersFromPeers(
     used.add(seat)
     return {
       id: peer.id,
-      name: capName(peer.name) || "Player",
+      name: cleanWords(capName(peer.name)) || "Player",
       kind: "human" as const,
       seat,
       pos: 0,
     }
   })
+}
+
+/** The game with these players' names taken out, for someone who blocked them. */
+export function hideNames(state: GameState, ids: string[]): GameState {
+  const names = state.players.filter((player) => player.id && ids.includes(player.id)).map((player) => player.name)
+  if (names.length === 0) return state
+  const hide = (text: string) => names.reduce((next, name) => next.replaceAll(name, "Player"), text)
+  return {
+    ...state,
+    players: state.players.map((player) => (player.id && ids.includes(player.id) ? { ...player, name: "Player" } : player)),
+    banner: hide(state.banner),
+    cues: state.cues.map((cue) => ({ ...cue, text: hide(cue.text) })),
+  }
 }
 
 export function isMyTurn(state: GameState, selfId: string): boolean {

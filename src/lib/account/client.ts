@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 // Both values are public by design. The database's row rules are what keep accounts private.
 export const URL_BASE = "https://vavwajjxpbzyxcwhhair.supabase.co"
-const PUBLISHABLE_KEY = "sb_publishable_gXXBw9r4Mykffk2XY3s2UA_KFNm3Km9"
+export const PUBLISHABLE_KEY = "sb_publishable_gXXBw9r4Mykffk2XY3s2UA_KFNm3Km9"
 
 /**
  * Safarpolis uses the same login server and is published on the same web address, so the two games

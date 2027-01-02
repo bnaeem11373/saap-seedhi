@@ -37,7 +37,8 @@ Phones vibrate for the die and for each step on your own turn (`src/game/buzz.ts
 - The host's phone rolls the die for everyone and runs the game. Each roll has its own number, so every phone spins once per roll and stops on the same face.
 - A player who hasn't rolled after 20 seconds gets rolled for. The last 10 seconds count down under the die.
 - Names have up to 15 letters (`src/game/names.ts`) and are never cut off: they shrink a little or take a second line.
-- In an online game, tapping a player's dot mutes them on your phone.
+- In an online room, the dots next to a player (in a game, their dot) open a small sheet: mute, report, block, and for the host, remove from the room. Blocking hides their voice, name and reactions on your phone. Reports go to the `safety_reports` table in Supabase through `report_player`, which all three apps share.
+- Names with bad words are starred (`src/game/words.ts`).
 - Reactions appear over the board on every phone, and next to the name of whoever sent them. Names never appear on the board itself.
 - Android phones buzz on your turn, on a snake and on a win, unless Vibration is off.
 

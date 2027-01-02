@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react"
-import { ChevronLeft, Mic, MicOff, Volume2, VolumeX } from "lucide-react"
+import { ChevronLeft, Ellipsis, Mic, MicOff, Volume2, VolumeX } from "lucide-react"
 import { playCue, unlockAudio } from "@/game/audio"
 import { buzz } from "@/game/buzz"
 import { fairInt, rollDie } from "@/game/die"
@@ -7,6 +7,7 @@ import { NAME_MAX, capName } from "@/game/names"
 import { initialState, lastRoll, reducer, turnKey, type GameState, type Phase, type Player } from "@/game/machine"
 import {
   applyNet,
+  hideNames,
   isMyTurn,
   makeCode,
   normalizeCode,
@@ -29,6 +30,7 @@ import { rememberedName, rememberName } from "./name"
 import { LookRow } from "./LookPicker"
 import { ReactButton, useReactions } from "./Reactions"
 import { ColorDot } from "./Setup"
+import { AgreeLine, PlayerSheet } from "./Safety"
 import { ShareButton } from "./ShareButton"
 import { Table } from "./Table"
 
@@ -129,6 +131,7 @@ export function OnlineEntry({
             </button>
           </div>
         </div>
+        <AgreeLine doing="playing online" />
         <div className="card">
           <LookRow value={theme} onChange={onTheme} />
         </div>
@@ -194,6 +197,7 @@ function Match({
 }) {
   const net = useP2PRoom({ room: code, name, host })
   const [claim, setClaim] = useState<Seat | null>(null)
+  const [about, setAbout] = useState<string | null>(null)
   const [state, dispatch] = useReducer(reducer, undefined, initialState)
   const [shake, setShake] = useState(false)
   const stateRef = useRef(state)
@@ -509,7 +513,43 @@ function Match({
       {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
     </button>
   )
+  const nameFor = (id: string | undefined, known: string) => (id && net.blocked.includes(id) ? "Blocked player" : known)
+  const sheet = about ? (
+    <PlayerSheet
+      name={net.peers.find((peer) => peer.id === about)?.name ?? state.players.find((player) => player.id === about)?.name ?? "Player"}
+      room={code}
+      muted={net.muted.includes(about)}
+      blocked={net.blocked.includes(about)}
+      onMute={() => net.toggleMute(about)}
+      onBlock={() => net.toggleBlock(about)}
+      onRemove={
+        host && net.peers.some((peer) => peer.id === about)
+          ? () => {
+              net.remove(about)
+              setAbout(null)
+            }
+          : undefined
+      }
+      onClose={() => setAbout(null)}
+    />
+  ) : null
   const micButton = <MicButton on={net.mic} toggle={() => net.setMic(!net.mic)} />
+
+  if (net.out) {
+    return (
+      <main className="shell">
+        <div className="screen screen-plain">
+          <div className="screen-body">
+            <h1 className="text-[2.35rem]">You’re out of this room</h1>
+            <p className="text-muted">The host removed you.</p>
+            <button type="button" className="btn" onClick={onLeave}>
+              Back to the start
+            </button>
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   if (lobby) {
     const taken = (seat: Seat) => roster.some((player) => player.id !== net.selfId && player.seat === seat)
@@ -569,8 +609,8 @@ function Match({
                         <span style={{ background: `var(--color-seat-${player.seat})` }} />
                       </span>
                     )}
-                    <FitText text={player.name} className="flex-1 font-semibold" />
-                    {!here && id ? <QuietButton muted={net.muted.includes(id)} toggle={() => net.toggleMute(id)} /> : null}
+                    <FitText text={nameFor(id, player.name)} className="flex-1 font-semibold" />
+                    {!here && id ? <MoreButton name={nameFor(id, player.name)} onOpen={() => setAbout(id)} /> : null}
                     <span className="pl-3 pr-4 text-muted">{here ? "You" : ok ? "Here" : "Connecting"}</span>
                   </li>
                 )
@@ -589,6 +629,7 @@ function Match({
               <p className="text-center text-muted">Waiting for the host to start.</p>
             )}
           </div>
+          {sheet}
         </div>
       </main>
     )
@@ -601,8 +642,9 @@ function Match({
   }
 
   return (
+    <>
     <Table
-      state={state}
+      state={hideNames(state, net.blocked)}
       look={splitTheme(theme).look}
       shake={shake}
       selfId={net.selfId}
@@ -634,9 +676,14 @@ function Match({
           {micButton}
         </>
       }
-      reactions={reactions.shown.filter((item) => state.players.some((player) => player.id === item.by))}
-      quiet={{ ids: net.muted, toggle: net.toggleMute }}
+      reactions={reactions.shown.filter((item) => !net.blocked.includes(item.by) && state.players.some((player) => player.id === item.by))}
+      others={{
+        quiet: [...net.muted, ...net.blocked],
+        open: setAbout,
+      }}
     />
+    {sheet}
+    </>
   )
 }
 
@@ -656,16 +703,10 @@ function useSecondsLeft(turn: string | null): number | null {
   return turn ? left : null
 }
 
-function QuietButton({ muted, toggle }: { muted: boolean; toggle: () => void }) {
+function MoreButton({ name, onOpen }: { name: string; onOpen: () => void }) {
   return (
-    <button
-      type="button"
-      className="quiet-btn"
-      aria-pressed={muted}
-      aria-label={muted ? "Hear this player again" : "Mute this player on your phone"}
-      onClick={toggle}
-    >
-      {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+    <button type="button" className="quiet-btn" aria-label={`Mute, report or block ${name}`} onClick={onOpen}>
+      <Ellipsis size={16} />
     </button>
   )
 }

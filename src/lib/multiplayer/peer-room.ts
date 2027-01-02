@@ -29,6 +29,8 @@ type Envelope =
   | { t: "roster"; peers: { id: string; name: string; seat?: string; connectionState: PeerInfo["connectionState"] }[]; n?: string }
   | { t: "game"; from: string; data: unknown; n?: string }
   | { t: "bye"; id?: string; n?: string }
+  /** The host took this player out of the room. */
+  | { t: "out"; id: string; n?: string }
 
 export interface PeerMeshOptions {
   code: string
@@ -42,6 +44,8 @@ export interface PeerMeshOptions {
   onJoined?: () => void
   onMic?: (on: boolean) => void
   onTrouble?: (message: string | null) => void
+  /** The host took this phone out of the room. */
+  onOut?: () => void
 }
 
 function peerOptions(host: string, config: RTCConfiguration) {
@@ -83,6 +87,8 @@ export class PeerMesh {
   private readonly far = new Map<string, { name: string; seat?: string }>()
   private readonly wireSeen = new Set<string>()
   private readonly silenced = new Set<string>()
+  /** Taken out of the room by the host. */
+  private readonly barred = new Set<string>()
   private seat = ""
   /** PeerJS reads this object again for every new connection, so a new pass only has to be put in here. */
   private readonly config: RTCConfiguration = { iceServers: DIRECT }
@@ -106,7 +112,7 @@ export class PeerMesh {
     this.open()
     const { RoomWire } = await import("./room-wire")
     if (this.closed) return
-    const wire = new RoomWire(`saap${this.opts.code.toLowerCase().replace(/[^a-z0-9]/g, "")}`, (text) => {
+    const wire = new RoomWire(this.opts.code.toLowerCase().replace(/[^a-z0-9]/g, ""), (text) => {
       try {
         this.onWire(JSON.parse(text) as Envelope)
       } catch {
@@ -116,7 +122,7 @@ export class PeerMesh {
     this.wire = wire
     void wire.open().then(() => {
       if (!this.closed) this.publishHello()
-    })
+    }, () => {})
     this.helloTimer = setInterval(() => {
       if (this.closed) return
       this.publishHello()
@@ -177,6 +183,25 @@ export class PeerMesh {
     else this.silenced.delete(id)
     const audio = this.speakers.get(id)
     if (audio) audio.muted = on
+  }
+
+  /** The host takes a player out. They can't come back to this room on the same phone. */
+  remove(id: string) {
+    if (!this.opts.host) return
+    const out = { t: "out" as const, id, n: this.nonce() }
+    this.publish(out)
+    for (const link of this.links.values()) if (link.conn.open) link.conn.send(out)
+    const conn = this.links.get(id)?.conn
+    // Let the message get there before the line closes.
+    setTimeout(() => conn?.close(), 500)
+    this.bar(id)
+  }
+
+  private bar(id: string) {
+    this.barred.add(id)
+    this.members.delete(id)
+    this.arrivals = this.arrivals.filter((item) => item !== id)
+    this.drop(id)
   }
 
   async setMic(on: boolean) {
@@ -312,7 +337,8 @@ export class PeerMesh {
     const conn = peer.connect(hostPeerId(this.opts.code), {
       reliable: true,
       serialization: "json",
-      metadata: { id: this.opts.selfId, name: this.opts.name },
+      // This goes through the public connection server, so the name waits for the direct line.
+      metadata: { id: this.opts.selfId },
     })
     conn.on("open", () => {
       this.dialing = false
@@ -325,9 +351,16 @@ export class PeerMesh {
   }
 
   private take(conn: DataConnection, incoming: boolean) {
-    const meta = (conn.metadata ?? {}) as { id?: string; name?: string }
+    const meta = (conn.metadata ?? {}) as { id?: string }
     let gameId = incoming ? meta.id || conn.peer : conn.peer
-    let name = incoming ? meta.name || "Player" : "Host"
+    let name = incoming ? "" : "Host"
+    if (this.barred.has(gameId)) {
+      conn.on("open", () => {
+        conn.send({ t: "out", id: gameId } satisfies Envelope)
+        setTimeout(() => conn.close(), 500)
+      })
+      return
+    }
     const save = (state: PeerInfo["connectionState"]) => {
       this.links.set(gameId, { conn, name, state })
     }
@@ -374,10 +407,17 @@ export class PeerMesh {
   private onData(id: string, raw: unknown) {
     const msg = raw as Envelope
     if (!msg || typeof msg !== "object" || !("t" in msg)) return
+    if (this.barred.has(id)) return
     if (msg.n && !this.fresh(msg.n)) return
     if (msg.t === "hello") {
       if (msg.id === this.opts.selfId) return
       this.noteFar(msg.id, msg.name, msg.seat)
+      return
+    }
+    if (msg.t === "out") {
+      if (this.opts.host) return
+      if (msg.id === this.opts.selfId) this.opts.onOut?.()
+      else this.bar(msg.id)
       return
     }
     if (msg.t === "roster" && !this.opts.host) {
@@ -514,6 +554,10 @@ export class PeerMesh {
 
   private noteFar(id: string, name: string, seat?: string) {
     if (!id || id === this.opts.selfId) return
+    if (this.barred.has(id)) {
+      if (this.opts.host) this.publish({ t: "out", id, n: this.nonce() })
+      return
+    }
     const prev = this.far.get(id)
     const next = { name: name || prev?.name || "Player", seat: seat || prev?.seat }
     const same = prev?.name === next.name && prev?.seat === next.seat
@@ -565,6 +609,7 @@ export class PeerMesh {
     if (!this.opts.host) ids.add(hostPeerId(this.opts.code))
     for (const link of this.links.values()) ids.add(link.conn.peer)
     ids.delete(this.opts.selfId)
+    for (const id of this.barred) ids.delete(id)
     for (const remote of ids) {
       const held = this.calls.get(remote)
       const sender = held?.call.peerConnection?.getSenders().find((item) => item.track?.kind === "audio")
@@ -589,6 +634,10 @@ export class PeerMesh {
 
   private takeCall(call: MediaConnection, mine: boolean) {
     const id = call.peer
+    if (this.barred.has(id)) {
+      call.close()
+      return
+    }
     const held = this.calls.get(id)
     if (!mine && held?.mine && !this.connected(held.call) && this.waiting(held.at)) {
       // Both phones called at the same moment. Unless this call was meant to replace ours, both
